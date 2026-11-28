@@ -19,7 +19,7 @@
 
 | Mã | Nhóm phương pháp | Các kiến trúc & biến thể đại diện trong tổng hợp |
 | :--- | :--- | :--- |
-| **PP1** | Mạng hồi quy chuẩn & tuyến tính (`Non-SA & SA-LSTM`) | `LSTM Residual`, `GRU Residual`, `Ridge Residual` (4 tập FS: `FS01`, `FS02`, `FS04`, `FS06`); các nhánh `Direct` (`GRU/LSTM`, `Paper SA-LSTM`, `Reopt SA-LSTM`); mở rộng `WF 5-seed` trên `80/20 FS06` (`WF GRU-Res`, `WF LSTM-Res`, retrain mỗi 63 phiên) |
+| **PP1** | Mạng hồi quy chuẩn & tuyến tính (`Non-SA & SA-LSTM`) | `LSTM Residual`, `GRU Residual`, `Ridge Residual` (đầy đủ 6/6 tập FS: `FS01`–`FS06` từ gói chuẩn hóa chính thức); các nhánh `Direct` (`GRU/LSTM` đủ 6 FS; `Paper SA-LSTM`, `Reopt SA-LSTM` trên `FS02`–`FS06`); mở rộng `WF 5-seed` trên `80/20 FS06` (`WF GRU-Res`, `WF LSTM-Res`, retrain mỗi 63 phiên) |
 | **PP2** | Tối ưu siêu tham số (`HPO SA vs TPE`) | `SA-LSTM` và `TPE-LSTM` (cả hai nhánh `Residual` và `Direct`, đầy đủ 6 tập `FS01`–`FS06`, 5 seeds `41–45`) |
 | **PP3** | Kiến trúc Transformer chuỗi thời gian (`iTransformer`) | `iTransformer Residual` và `iTransformer Direct` (6 tập `FS01`–`FS06`, 5 seeds `41–45`) |
 | **PP4** | Học tăng tiến Walk-Forward (`Walk-Forward LSTM`) | `WF Expanding`, `WF Rolling (W=756, S=40)`, và đối chứng `Static (Train+Val)` / `Static (Train-Only)` (6 tập `FS01`–`FS06`, 5 seeds cho `WF` và 1 seed cho `Static`) |
@@ -39,10 +39,10 @@ Nguồn chi tiết: [group_ablation_6_feature_sets_all_members.csv](group_ablati
 
 | Hạng (Best FS) | Phương pháp & Mô hình | Giao thức | Best FS | Best MAE (`$/lb`) | RMSE tại Best FS | DA tại Best FS (`%`) | Mean MAE qua các FS (`± std`) | Số FS |
 | :---: | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
-| 1 | **PP1:** `GRU Residual (Non-SA)` | `Holdout 1-seed (42)` | `FS04` | **0.07695** | 0.10081 | 52.77% | `0.07793 ± 0.00151` | 4 |
-| 2 | **PP1:** `LSTM Residual (Non-SA)` | `Holdout 1-seed (42)` | `FS04` | **0.07698** | 0.10095 | 52.77% | `0.07701 ± 0.00002` | 4 |
+| 1 | **PP1:** `GRU Residual (Non-SA)` | `Holdout 1-seed (42)` | `FS04` | **0.07695** | 0.10081 | 52.77% | `0.07764 ± 0.00126` | 6 |
+| 2 | **PP1:** `LSTM Residual (Non-SA)` | `Holdout 1-seed (42)` | `FS03` | **0.07697** | 0.10097 | 52.77% | `0.07700 ± 0.00003` | 6 |
 | 3 | **PP4:** `WF Rolling Residual` | `WF TB 5-seed (41–45)` | `FS01` | **0.07730** `(± 0.00013)` | 0.10142 | 49.59% | `0.07798 ± 0.00048` | 6 |
-| 4 | **PP1:** `Ridge Residual (Linear)` | `Deterministic (1-run)` | `FS01` | **0.07731** | 0.10119 | 47.60% | `0.07937 ± 0.00217` | 4 |
+| 4 | **PP1:** `Ridge Residual (Linear)` | `Deterministic (1-run)` | `FS01` | **0.07731** | 0.10119 | 47.60% | `0.07983 ± 0.00183` | 6 |
 | 5 | **PP4:** `WF Expanding Residual` | `WF TB 5-seed (41–45)` | `FS01` | **0.07732** `(± 0.00018)` | 0.10140 | 49.96% | `0.07784 ± 0.00035` | 6 |
 | 6 | **PP3:** `iTransformer Residual` | `Holdout TB 5-seed (41–45)` | `FS06` | **0.07738** `(± 0.00041)` | 0.10132 | 52.47% | `0.08178 ± 0.00647` | 6 |
 | 7 | **PP2:** `SA-LSTM Residual` | `Holdout TB 5-seed (41–45)` | `FS01` | **0.07745** `(± 0.00061)` | 0.10116 | 48.86% | `0.08393 ± 0.01325` | 6 |
@@ -60,15 +60,15 @@ Toàn bộ **12 mô hình thuộc nhánh `Direct`** trải rộng trên cả 5 p
 | Phương pháp & Mô hình Direct | Giao thức | `FS01` | `FS02` | `FS03` | `FS04` | `FS05` | `FS06` | Mean qua các FS |
 | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 | **PP4:** `WF Expanding Direct` | `WF 1-seed (42)` | **0.20265** | 0.23696 | 0.38606 | 0.33844 | 0.36182 | 0.21921 | **0.29086** |
-| **PP1:** `GRU Direct (Non-SA)` | `Holdout 1-seed (42)` | 0.43711 | 0.24789 | — | **0.24082** | — | 0.24321 | **0.29226** |
 | **PP4:** `WF Rolling Direct` | `WF 1-seed (42)` | **0.27394** | 0.28371 | 0.46075 | 0.34973 | 0.41410 | 0.27422 | **0.34274** |
 | **PP5:** `GRU Direct WF-63` | `WF-63 TB 5-seed (41–45)` | **0.20215** | 0.27021 | 0.58067 | 0.23471 | 0.53061 | 0.24992 | **0.34471** |
+| **PP1:** `GRU Direct (Non-SA)` | `Holdout 1-seed (42)` | 0.43711 | 0.24789 | 0.42647 | **0.24082** | 0.51469 | 0.24321 | **0.35170** |
 | **PP5:** `GRU Direct (Holdout)` | `Holdout TB 5-seed (41–45)` | 0.33809 | **0.29023** | 0.49914 | 0.29322 | 0.56456 | 0.30650 | **0.38196** |
 | **PP2:** `TPE-LSTM Direct` | `Holdout TB 5-seed (41–45)` | **0.19139** | 0.46929 | 0.62901 | 0.43094 | 0.49614 | 0.40812 | **0.43748** |
 | **PP2:** `SA-LSTM Direct` | `Holdout TB 5-seed (41–45)` | **0.26750** | 0.38674 | 0.40847 | 0.82644 | 0.48140 | 0.35898 | **0.45492** |
 | **PP1:** `Paper SA-LSTM Direct` | `Holdout 1-seed (42)` | — | 0.97807 | 0.54072 | 0.47093 | 0.46499 | **0.18463** | **0.52787** |
-| **PP1:** `LSTM Direct (Non-SA)` | `Holdout 1-seed (42)` | 0.44672 | 1.16396 | — | **0.24741** | — | 0.32494 | **0.54576** |
 | **PP1:** `Reopt SA-LSTM Direct` | `Holdout 1-seed (42)` | — | 0.87742 | 0.59561 | 0.51047 | 0.46660 | **0.35892** | **0.56180** |
+| **PP1:** `LSTM Direct (Non-SA)` | `Holdout 1-seed (42)` | 0.44672 | 1.16396 | 1.14599 | **0.24741** | 0.85413 | 0.32494 | **0.69719** |
 | **PP4:** `Static (Train-Only) Direct` | `Holdout 1-seed (42)` | 0.49280 | 1.55159 | **0.31990** | 1.32269 | 0.56377 | 0.55846 | **0.80154** |
 | **PP3:** `iTransformer Direct` | `Holdout TB 5-seed (41–45)` | 1.65695 | 1.27131 | 1.40987 | 1.66197 | 1.70735 | **1.07955** | **1.46450** |
 
@@ -121,22 +121,22 @@ Nguồn chi tiết: [group_multiseed_5seeds_summary.csv](group_multiseed_5seeds_
 
 ### 3.1 Kiểm định Diebold–Mariano theo từng cặp mô hình (`DM-HAC`, `L1` Loss)
 
-Nguồn chi tiết: [group_significance_dm_tests_complete.csv](group_significance_dm_tests_complete.csv) (**627 dòng kiểm định mô hình–với–mô hình, 0 nulls**).
+Nguồn chi tiết: [group_significance_dm_tests_complete.csv](group_significance_dm_tests_complete.csv) (**679 dòng kiểm định mô hình–với–mô hình, 0 nulls**).
 
 ![Phân tích Kiểm định DM-HAC giữa các mô hình](fig18_group_dm_significance_and_pros_cons.png)
 
 - **Mốc chính `90/10` (`N = 271`):**
-  - `PP1 LSTM Residual (Holdout 1-seed)` **hòa thống kê (`p >= 0.05`)** với `PP4 WF Expanding` (`4/4` FS), `PP4 WF Rolling` (`4/4` FS), và `PP3 iTransformer` trên `FS06` (`p = 0.4996`), nhưng vượt có ý nghĩa trước `PP5 Hybrid Holdout` trên `2/4` tập (`FS04: p = 0.0091`, `FS06: p = 0.0346`) và trước `PP5 Hybrid WF-63` trên `3/4` tập (`FS02: p = 0.0019`, `FS04: p = 0.0056`, `FS06: p = 0.0021`).
+  - `PP1 LSTM Residual (Holdout 1-seed)` **hòa thống kê (`p >= 0.05`)** với `PP4 WF Expanding` (`6/6` FS), `PP4 WF Rolling` (`6/6` FS), và `PP3 iTransformer` trên `FS06` (`p = 0.4996`), nhưng vượt có ý nghĩa trước `PP5 Hybrid Holdout` trên `2/6` tập (`FS04: p = 0.0091`, `FS06: p = 0.0346`) và trước `PP5 Hybrid WF-63` trên `4/6` tập (`FS02: p = 0.0019`, `FS03: p = 0.0003`, `FS04: p = 0.0056`, `FS06: p = 0.0021`).
   - `PP4 WF Expanding` vượt có ý nghĩa trước `PP2 SA-LSTM` tại `FS02` (`p = 0.0100`), hòa `6/6` tập với `PP2 TPE-LSTM` và `PP5 Hybrid Holdout`, và vượt `PP5 Hybrid WF-63` trên `2/6` tập (`FS03: p = 0.0003`, `FS06: p = 0.0095`).
   - Nội bộ `PP5` ở `90/10`: `PP5 Hybrid Holdout` thắng `PP5 Hybrid WF-63` trên `3/6` tập (`FS02: p = 0.0461`, `FS03: p = 0.0000`, `FS06: p = 0.0171`), hòa `3/6` tập còn lại.
 - **Mốc `80/20` (`N = 542`, lực kiểm định cao hơn):**
-  - Trên `FS06` (nơi đủ cả 5 phương pháp 5-seed), `PP1 WF GRU-Res` vượt `PP4 WF Rolling` (`p = 0.0440`), `PP5 Hybrid Holdout` (`p = 0.0005`), và `PP5 Hybrid WF-63` (`p = 0.0001`), đồng thời **hòa thống kê** với `PP1 WF LSTM-Res`, `PP2 SA-LSTM`, `PP2 TPE-LSTM`, `PP3 iTransformer`, và `PP4 WF Expanding`.
+  - Trên `FS06` (nơi đủ cả 5 phương pháp 5-seed), `PP1 WF GRU-Res` vượt `PP4 WF Rolling` (`p = 0.0439`), `PP5 Hybrid Holdout` (`p = 0.0005`), và `PP5 Hybrid WF-63` (`p = 0.0001`), đồng thời **hòa thống kê** với `PP1 WF LSTM-Res`, `PP2 SA-LSTM`, `PP2 TPE-LSTM`, `PP3 iTransformer`, và `PP4 WF Expanding`.
   - Qua 6 tập FS ở `80/20`: `PP4 WF Expanding` vượt `PP2 TPE-LSTM` trên `3/6` tập (`FS02–FS04`), vượt `PP5 Hybrid Holdout` trên `4/6` tập (`FS01`, `FS03`, `FS04`, `FS06`), vượt `PP5 Hybrid WF-63` trên `4/6` tập (`FS01–FS03`, `FS06`), và vượt `PP4 WF Rolling` tại `FS02` (`p = 0.0288`).
   - Nội bộ `PP5` ở `80/20` (bằng `5s-Ens`): `PP5 WF-63` thắng `Holdout` ở `FS01` (`p = 0.0018`), `Holdout` thắng lại ở `FS02` (`p = 0.0102`) và `FS05` (`p = 0.0486`), hòa `3/6` tập.
 - **Nội bộ `PP2` (`SA-LSTM` vs `TPE-LSTM`, 180 cặp seed + 36 cặp `5s-Ens`):**  
   Cấp từng seed: `88/180 (48.9%)` hòa, `54/180 (30.0%)` `SA` thắng, `38/180 (21.1%)` `TPE` thắng; ở `80/20` (`5s-Ens`) `SA-LSTM` vượt `TPE-LSTM` `4/6` tập (`FS01–FS04`, `p <= 0.0035`).
-- **Kiểm định `Residual` vs `Direct` ở mốc `90/10` (`39/39` cặp trên cả 5 phương pháp + `PP5 WF-63`):**  
-  **`39/39 (100%)`** cặp đều đạt `p = 0.0000` (`DM_L1 ∈ [-19.61, -6.28]`), khẳng định mục tiêu `Residual` áp đảo tuyệt đối trước `Direct`.
+- **Kiểm định `Residual` vs `Direct` ở mốc `90/10` (`43/43` cặp trên cả 5 phương pháp + `PP5 WF-63`):**  
+  **`43/43 (100%)`** cặp đều đạt `p = 0.0000` (`DM_L1 ∈ [-19.61, -6.28]`), khẳng định mục tiêu `Residual` áp đảo tuyệt đối trước `Direct`.
 
 ### 3.2 Kiểm Định Phi Tham Số Wilcoxon Signed-Rank — Xếp Hạng Hiệu Quả Phương Pháp
 
@@ -146,7 +146,7 @@ Nguồn chi tiết: [group_wilcoxon_signed_rank_tests.csv](group_wilcoxon_signed
 
 #### Bảng 3.2A: Xếp hạng Hiệu quả Giữa các Phương pháp theo Kiểm định Wilcoxon `7×7` (`Pooled 80/20 + 90/10`, `n = 60` cặp/so sánh, `α = 5%` sau Holm)
 
-> **Lưu ý về phạm vi phủ lưới của PP1:** Ma trận Wilcoxon `7×7` đánh giá công bằng 7 cấu hình chạy đủ lưới **6 FS × 5 seeds (`41–45`)** ở cả `80/20` và `90/10` (`60` cặp mỗi phép so sánh). Riêng **PP1** chạy `Holdout 1-seed (42)` trên 4 FS ở `90/10` (nên cho điểm MAE rất thấp tại 1 seed nhưng không đủ 30 cặp 5-seed ở `90/10`) và chỉ có `WF 5-seed` trên `FS06` ở `80/20` (`n=5` seeds quá nhỏ cho kiểm định Wilcoxon đa FS, được đối chiếu trực tiếp qua `DM-HAC` ở mục 3.1).
+> **Lưu ý về phạm vi phủ lưới của PP1:** Ma trận Wilcoxon `7×7` đánh giá công bằng 7 cấu hình chạy đủ lưới **6 FS × 5 seeds (`41–45`)** ở cả `80/20` và `90/10` (`60` cặp mỗi phép so sánh). Riêng **PP1** chạy `Holdout 1-seed (seed 42)` trên 6/6 FS ở `90/10` (nên chưa đủ 30 cặp 5-seed ở `90/10`) và chỉ có `WF 5-seed` trên `FS06` ở `80/20` (`n=5` seeds quá nhỏ cho kiểm định Wilcoxon đa FS, được đối chiếu trực tiếp qua `DM-HAC` ở mục 3.1).
 
 | Hạng hiệu quả (Net Score) | Phương pháp & Mô hình | Chiến lược | Mean MAE (`80/20`) | Mean MAE (`90/10`) | Mean MAE gộp (`± std`) | Kết quả Wilcoxon (`W / T / L`) | Nhận định thống kê sau Holm |
 | :---: | :--- | :---: | :---: | :---: | :---: | :---: | :--- |
@@ -162,7 +162,7 @@ Nguồn chi tiết: [group_wilcoxon_signed_rank_tests.csv](group_wilcoxon_signed
 
 | Họ kiểm định & Phạm vi | Cặp đối chiếu (`A vs B`) | Số cặp `n` | `W` | `p_value` | `p_holm` | `r_rb` | Kết luận (`α = 5%` sau Holm) |
 | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :--- |
-| **Mục tiêu (`90/10`, 5 PP)** | `Residual` vs `Direct` (matched FS) | 56 | 0.0 | 0.00000 | **0.00000** | `-1.000` | **`Residual` thấp hơn tuyệt đối** (`0.08025` vs `0.54401`) |
+| **Mục tiêu (`90/10`, 5 PP)** | `Residual` vs `Direct` (matched FS) | 60 | 0.0 | 0.00000 | **0.00000** | `-1.000` | **`Residual` thấp hơn tuyệt đối** (`0.08003` vs `0.55676`) |
 | **Mục tiêu (`90/10`, 5 mô hình 5s)** | `Residual` vs `Direct` (per-seed pooled) | 150 | 0.0 | 0.00000 | **0.00000** | `-1.000` | **`Residual` thấp hơn tuyệt đối** (`0.08213` vs `0.61671`) |
 | **Chéo `90/10` (`7×7`)** | `PP4 WF-Exp` vs `PP5 Holdout` / `PP5 WF-63` | 30 | 70.0 / 14.0 | 0.00046 / 0.00000 | **0.00828 / 0.00000** | `-0.699 / -0.940` | **`PP4 WF-Exp` & `PP4 WF-Roll` thắng cả 2 nhánh `PP5`**; **`PP3` thắng `PP5 WF-63`** (`p_h=0.00210`) |
 | **Chéo `80/20` (`7×7`)** | `PP4 WF-Exp` vs `PP4 WF-Roll` / `PP5` | 30 | 1.0–25.0 | `<=0.00000` | **`<=0.00003`** | `-0.892 → -0.996` | **`PP4 WF-Exp` thắng `PP4 WF-Roll` & 2 nhánh `PP5`**; **`PP3` thắng 2 nhánh `PP5`** (`p_h<=0.00022`) |
@@ -184,9 +184,9 @@ Nguồn chi tiết: [group_wilcoxon_signed_rank_tests.csv](group_wilcoxon_signed
 
 | Phương pháp & Mô hình | `FS01` | `FS02` | `FS03` | `FS04` | `FS05` | `FS06` | Biên độ dao động (`Max - Min`) |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| **PP1:** `LSTM Residual (1s)` | 0.07701 | 0.07701 | — | **0.07698** | — | 0.07704 | `0.00006` |
-| **PP1:** `GRU Residual (1s)` | 0.08018 | 0.07714 | — | **0.07695** | — | 0.07746 | `0.00323` |
-| **PP1:** `Ridge Residual (1-run)` | **0.07731** | 0.08071 | — | 0.08171 | — | 0.07774 | `0.00440` |
+| **PP1:** `LSTM Residual (1s)` | 0.07701 | 0.07701 | **0.07697** | 0.07698 | 0.07698 | 0.07704 | `0.00007` |
+| **PP1:** `GRU Residual (1s)` | 0.08018 | 0.07714 | 0.07709 | **0.07695** | 0.07702 | 0.07746 | `0.00323` |
+| **PP1:** `Ridge Residual (1-run)` | **0.07731** | 0.08071 | 0.08067 | 0.08171 | 0.08083 | 0.07774 | `0.00440` |
 | **PP2:** `SA-LSTM Residual (5s)` | **0.07745** | 0.11095 | 0.07890 | 0.07960 | 0.07797 | 0.07873 | `0.03350` |
 | **PP2:** `TPE-LSTM Residual (5s)` | **0.07801** | 0.07880 | 0.08547 | 0.08326 | 0.08556 | 0.07891 | `0.00755` |
 | **PP3:** `iTransformer Residual (5s)` | 0.07853 | 0.09409 | 0.08388 | 0.07797 | 0.07883 | **0.07738** | `0.01671` |
@@ -224,7 +224,7 @@ Nguồn chi tiết: [group_ablation_multidim_summary.csv](group_ablation_multidi
 
 | Phương pháp | Điểm mạnh quan sát từ thực nghiệm | Hạn chế & Rủi ro kỹ thuật | Mức độ phủ giao thức hiện tại |
 | :--- | :--- | :--- | :--- |
-| **PP1** (`Non-SA & SA-LSTM`, `Ridge`, `WF V23`) | Cho các điểm `MAE` rất thấp ở `90/10` (`GRU Res 0.07695`, `LSTM Res 0.07698`), có đối chứng tuyến tính `Ridge (0.07731)` rõ ràng và `WF 5-seed` siêu ổn định ở `80/20 FS06` (`0.06910 ± 0.00015`, thắng `DM` trước `PP4 WF-Roll` & `PP5`). | Phần `FS01/02/04/06` chính tại `90/10` chạy `Holdout 1-seed (42)` (chưa phủ `FS03`, `FS05` và chưa chạy `5-seed` trên cả 6 FS). | Holdout `1-seed` (4 FS, 4 splits) + `WF 5-seed` (`80/20 FS06`). |
+| **PP1** (`Non-SA & SA-LSTM`, `Ridge`, `WF V23`) | Cho các điểm `MAE` rất thấp ở `90/10` (`GRU Res 0.07695`, `LSTM Res 0.07697`), có đối chứng tuyến tính `Ridge (0.07731)` rõ ràng trên đủ 6/6 FS và `WF 5-seed` siêu ổn định ở `80/20 FS06` (`0.06910 ± 0.00015`, thắng `DM` trước `PP4 WF-Roll` & `PP5`). | Phần `FS01`–`FS06` chính tại `90/10` chạy `Holdout 1-seed (42)` (chưa chạy `5-seed` trên cả 6 FS ở `90/10`). | Holdout `1-seed` (6 FS, 4 splits) + `WF 5-seed` (`80/20 FS06`). |
 | **PP2** (`HPO SA vs TPE`) | Phủ đủ toàn bộ lưới thực nghiệm (`6 FS × 5 seeds × 4 splits` ở cả `Residual` và `Direct`), làm rõ hiệu ứng cải thiện phương sai của `5s-Ens` (giảm tới `+27.125%` ở `SA FS02`). | Dễ xuất hiện một vài seed kém trên `FS02/FS03` khiến `MAE_mean` tăng cao trước khi lấy ensemble (`SA FS02: 0.11095 ± 0.03938`); dùng `Holdout` tĩnh. | Đầy đủ nhất ở góc độ đa seed & HPO (`Holdout 5-seed`). |
 | **PP3** (`iTransformer`) | Là kiến trúc đứng **hạng 2 Wilcoxon (`2W / 4T / 0L`)**, bất bại trong `7×7`, đạt cực tiểu tốt nhất ở tập đầy đủ `FS06` (`0.07738 ± 0.00041`; `5s-Ens = 0.07684`) và ổn định bậc nhất qua 4 mốc chia khi dùng `FS06` (`0.07536 ± 0.00204`). | Nhạy cảm mạnh nếu đưa sang nhánh `Direct` (`Mean MAE = 1.46450`), và từng seed trên `FS02` ở `90/10` có thể lệch pha (`0.09409 ± 0.03694`); chạy trên `Holdout`. | `Holdout 5-seed` đủ 6 FS và 4 splits (`FS01`–`FS06`). |
 | **PP4** (`Walk-Forward LSTM`) | Đứng **hạng 1 Wilcoxon (`4W / 2T / 0L`, `WF Expanding`)**, đạt **biên độ ổn định giữa 6 tập đặc trưng tốt nhất** (`MeanFS 0.07784 ± 0.00035`) và `std` giữa 5 seed cực thấp (`0.00013–0.00122`). | Chưa chạy `WF 5-seed` trên tất cả 4 mốc chia (`80/20` và `90/10` có `5-seed` 6 FS; `92.5/7.5` và `95/5` dừng ở `1-seed FS02`); chi phí tái huấn luyện `WF` cao hơn `Holdout`. | `WF 5-seed` 6 FS ở `80/20` & `90/10`; `WF 1-seed` ở 4 splits. |
@@ -240,7 +240,7 @@ Nguồn chi tiết: [group_ablation_multidim_summary.csv](group_ablation_multidi
 | [group_ablation_6_feature_sets_all_members.csv](group_ablation_6_feature_sets_all_members.csv) | Bảng `Ablation 6 FS` tại mốc `90/10` (`23 dòng × 32 cột`: `11 Residual` + `12 Direct`). |
 | [group_cross_ratio_4_splits_all_members.csv](group_cross_ratio_4_splits_all_members.csv) | Bảng hiệu năng qua `4` mốc chia `80/20`, `90/10`, `92.5/7.5`, `95/5` (`68 dòng × 10 cột`). |
 | [group_multiseed_5seeds_summary.csv](group_multiseed_5seeds_summary.csv) | Bảng tổng hợp `5-seed (41–45)` và hiệu ứng `Ensemble 5s-Ens` (`86 dòng × 11 cột`). |
-| [group_significance_dm_tests_complete.csv](group_significance_dm_tests_complete.csv) | Toàn bộ phép kiểm định `Diebold–Mariano (DM-HAC)` mô hình–với–mô hình (`627 dòng × 12 cột`, `0 nulls`). |
+| [group_significance_dm_tests_complete.csv](group_significance_dm_tests_complete.csv) | Toàn bộ phép kiểm định `Diebold–Mariano (DM-HAC)` mô hình–với–mô hình (`679 dòng × 12 cột`, `0 nulls`). |
 | [group_wilcoxon_signed_rank_tests.csv](group_wilcoxon_signed_rank_tests.csv) | Kiểm định phi tham số `Wilcoxon Signed-Rank` kèm hiệu chỉnh `Holm–Bonferroni` & hiệu ứng `r_rb` (`131 dòng × 21 cột`, `0 nulls`). |
 | [group_ablation_multidim_summary.csv](group_ablation_multidim_summary.csv) | Bảng tổng hợp `Ablation 3 chiều` (Mục tiêu, 6 Bộ biến, Cửa sổ & Chính sách WF, `41 dòng × 10 cột`, `0 nulls`). |
 | [fig16_group_benchmark_all_5_members.png](fig16_group_benchmark_all_5_members.png) | Biểu đồ xếp hạng Top-2 nhánh `Residual` theo từng phương pháp (`90/10`) và đường cong qua 4 mốc chia. |

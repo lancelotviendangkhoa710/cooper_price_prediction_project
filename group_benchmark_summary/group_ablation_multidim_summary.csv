@@ -1,6 +1,6 @@
 ﻿axis,method_or_scope,factor,variant,value_MAE,baseline_MAE,delta_MAE,delta_pct,extra_metric,note
-Axis_1_Target_Objective,PP1: LSTM,Residual_vs_Direct,Residual vs Direct (4 matched FS),0.07701,0.5457575,-0.4687475,-85.88933729724282,RMSE/Direct ratio = 0.141,90/10 Expanding/WF matched feature sets
-Axis_1_Target_Objective,PP1: GRU,Residual_vs_Direct,Residual vs Direct (4 matched FS),0.07793250000000002,0.2922575,-0.214325,-73.33430279804624,RMSE/Direct ratio = 0.267,90/10 Expanding/WF matched feature sets
+Axis_1_Target_Objective,PP1: LSTM,Residual_vs_Direct,Residual vs Direct (6 matched FS),0.07699833333333332,0.6971916666666668,-0.6201933333333335,-88.95593033957664,RMSE/Direct ratio = 0.110,90/10 Expanding/WF matched feature sets
+Axis_1_Target_Objective,PP1: GRU,Residual_vs_Direct,Residual vs Direct (6 matched FS),0.07764,0.3516983333333334,-0.2740583333333334,-77.9242627441131,RMSE/Direct ratio = 0.221,90/10 Expanding/WF matched feature sets
 Axis_1_Target_Objective,PP2: SA-LSTM,Residual_vs_Direct,Residual vs Direct (6 matched FS),0.08393333333333332,0.4549216666666666,-0.3709883333333333,-81.54993716867007,RMSE/Direct ratio = 0.185,90/10 Expanding/WF matched feature sets
 Axis_1_Target_Objective,PP2: TPE-LSTM,Residual_vs_Direct,Residual vs Direct (6 matched FS),0.08166833333333333,0.4374816666666666,-0.35581333333333326,-81.33217010998555,RMSE/Direct ratio = 0.187,90/10 Expanding/WF matched feature sets
 Axis_1_Target_Objective,PP3: iTransformer,Residual_vs_Direct,Residual vs Direct (6 matched FS),0.08178,1.4645,-1.38272,-94.41584158415843,RMSE/Direct ratio = 0.056,90/10 Expanding/WF matched feature sets
