@@ -1,0 +1,1218 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Copper input: DM-HAC và Wilcoxon xếp hạng phương pháp</title>
+<style>
+:root { color-scheme: light; --ink:#172b4d; --muted:#5e6c84; --line:#dfe1e6; --panel:#f7f8fa; --accent:#1f4e78; }
+* { box-sizing:border-box; }
+body { margin:0; color:var(--ink); background:#fff; font:16px/1.55 Arial, sans-serif; }
+main { max-width:1180px; margin:0 auto; padding:40px 30px 80px; }
+h1 { font-size:2rem; border-bottom:3px solid var(--accent); padding-bottom:12px; }
+h2 { margin-top:2.3rem; font-size:1.5rem; }
+h3 { margin-top:1.8rem; }
+p, li { max-width:95ch; }
+code { background:#eef2f6; border-radius:4px; padding:.12rem .35rem; font-family:Consolas, monospace; }
+.cell { margin:18px 0; }
+details { border:1px solid var(--line); border-radius:6px; background:var(--panel); }
+summary { cursor:pointer; padding:8px 12px; color:var(--muted); font-weight:600; }
+pre { white-space:pre-wrap; overflow-wrap:anywhere; margin:0; font:13px/1.45 Consolas, monospace; }
+pre.code { padding:14px; border-top:1px solid var(--line); }
+pre.output { margin-top:10px; padding:14px; background:#fbfcfd; border:1px solid var(--line); border-radius:6px; }
+table.dataframe { width:100%; margin:12px 0 22px; border-collapse:collapse; font-size:13px; }
+table.dataframe th { background:var(--accent); color:#fff; text-align:center; }
+table.dataframe th, table.dataframe td { padding:7px 9px; border:1px solid var(--line); }
+table.dataframe td { text-align:right; }
+table.dataframe tbody th { background:#eef2f6; color:var(--ink); text-align:left; }
+.outputs { margin-top:10px; overflow-x:auto; }
+@media (max-width:720px) { main { padding:20px 14px 50px; } table.dataframe { font-size:11px; } }
+</style>
+</head>
+<body><main><section class="markdown cell"><h1>Notebook 06 — DM-HAC cho Copper input và Wilcoxon xếp hạng phương pháp</h1>
+<p>Notebook tái lập các số liệu trong <code>BAO_CAO_COPPER_INPUT_VA_XEP_HANG_WILCOXON.md</code>. Câu 1 dùng prediction-level data và Diebold–Mariano với Newey–West HAC; câu 2 dùng metrics theo seed và Wilcoxon. Phạm vi chỉ gồm Holdout, không gồm Walk-Forward. MAE thấp hơn là tốt hơn.</p></section><section class="markdown cell"><h2>1. Nạp dữ liệu và khai báo panel cân bằng</h2></section><section class="code-cell cell"><details><summary>Code</summary><pre class="code"><code>import math
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+try:
+    from IPython.display import display
+except ImportError:
+    display = print
+
+def find_repo_file(relative_path):
+    relative_path = Path(relative_path)
+    candidates = [Path.cwd() / relative_path, Path.cwd().parent / relative_path]
+    found = next((path for path in candidates if path.exists()), None)
+    if found is not None:
+        return found
+    matches = list(Path.cwd().rglob(relative_path.name))
+    if len(matches) != 1:
+        raise FileNotFoundError(f&#x27;Không xác định được duy nhất {relative_path.name}: {matches}&#x27;)
+    return matches[0]
+
+metrics_path = find_repo_file(&#x27;outputs/fs01_fs06_model_metrics/all_metrics_by_seed.csv&#x27;)
+predictions_path = find_repo_file(&#x27;offical-notebooks/03_nonsa_artifacts/nonsa_holdout_predictions.csv&#x27;)
+
+metrics = pd.read_csv(metrics_path)
+metrics = metrics.loc[(metrics[&#x27;protocol&#x27;] == &#x27;holdout&#x27;) &amp; metrics[&#x27;mae&#x27;].notna()].copy()
+metrics[&#x27;seed&#x27;] = metrics[&#x27;seed&#x27;].astype(str).str.replace(&#x27;.0&#x27;, &#x27;&#x27;, regex=False)
+predictions = pd.read_csv(predictions_path, parse_dates=[&#x27;Date&#x27;])
+
+print(f&#x27;Metrics: {metrics_path.resolve()}&#x27;)
+print(f&#x27;Predictions: {predictions_path.resolve()}&#x27;)
+print(f&#x27;Số dòng Holdout có MAE: {len(metrics):,}&#x27;)
+print(f&#x27;Số dự báo Holdout theo ngày: {len(predictions):,}&#x27;)
+assert not metrics[&#x27;protocol&#x27;].str.contains(&#x27;walk&#x27;, case=False).any()
+assert len(predictions) == 103770
+</code></pre></details><div class="outputs"><pre class="output">Metrics: .\outputs\fs01_fs06_model_metrics\all_metrics_by_seed.csv
+Predictions: .\offical-notebooks\03_nonsa_artifacts\nonsa_holdout_predictions.csv
+Số dòng Holdout có MAE: 2,355
+Số dự báo Holdout theo ngày: 103,770
+</pre></div></section><section class="code-cell cell"><details><summary>Code</summary><pre class="code"><code>COPPER_FS = [&#x27;FS01&#x27;, &#x27;FS02&#x27;, &#x27;FS04&#x27;, &#x27;FS06&#x27;]
+NO_COPPER_FS = [&#x27;FS03&#x27;, &#x27;FS05&#x27;]
+
+COMMON_CONFIGS = {
+    (0.8, &#x27;expanding&#x27;),
+    (0.9, &#x27;expanding&#x27;),
+    (0.9, &#x27;recency_weighted&#x27;),
+    (0.9, &#x27;rolling_756&#x27;),
+    (0.925, &#x27;expanding&#x27;),
+    (0.95, &#x27;expanding&#x27;),
+}
+
+METHODS_5SEED = [
+    &#x27;PP2 SA-LSTM Direct&#x27;,
+    &#x27;PP2 SA-LSTM Residual&#x27;,
+    &#x27;PP2 TPE-LSTM Direct&#x27;,
+    &#x27;PP2 TPE-LSTM Residual&#x27;,
+    &#x27;PP3 iTransformer Direct&#x27;,
+    &#x27;PP3 iTransformer Residual&#x27;,
+    &#x27;PP5 GRU Direct&#x27;,
+    &#x27;PP5 Hybrid ARIMA-GRU&#x27;,
+]
+</code></pre></details></section><section class="markdown cell"><h2>2. Hàm DM-HAC, Wilcoxon exact và hiệu chỉnh Holm</h2>
+<p>Câu 1 dùng Diebold–Mariano trên loss differential theo timestamp, với Newey–West HAC và hiệu chỉnh Harvey–Leybourne–Newbold cho horizon 1. Câu 2 dùng phân phối exact của Wilcoxon signed-rank. Chênh lệch dương luôn nghĩa là phương pháp đứng trước tốt hơn.</p></section><section class="code-cell cell"><details><summary>Code</summary><pre class="code"><code>def dm_hac(loss_diff, horizon=1):
+    loss_diff = np.asarray(loss_diff, dtype=float)
+    loss_diff = loss_diff[np.isfinite(loss_diff)]
+    n = len(loss_diff)
+    mean_diff = loss_diff.mean()
+    centered = loss_diff - mean_diff
+    lag = max(horizon - 1, int(np.floor(4 * (n / 100) ** (2 / 9))))
+
+    long_run_variance = np.dot(centered, centered) / n
+    for step in range(1, lag + 1):
+        autocovariance = np.dot(centered[step:], centered[:-step]) / n
+        long_run_variance += 2 * (1 - step / (lag + 1)) * autocovariance
+
+    standard_error = math.sqrt(max(long_run_variance, 0) / n)
+    statistic = mean_diff / standard_error
+    hln = math.sqrt((n + 1 - 2 * horizon + horizon * (horizon - 1) / n) / n)
+    statistic *= hln
+    p_two_sided = math.erfc(abs(statistic) / math.sqrt(2))
+    return {
+        &#x27;n&#x27;: n,
+        &#x27;hac_lag&#x27;: lag,
+        &#x27;mean_loss_diff&#x27;: mean_diff,
+        &#x27;dm_stat&#x27;: statistic,
+        &#x27;p_two_sided&#x27;: p_two_sided,
+    }
+
+
+def wilcoxon_exact(diff):
+    diff = np.asarray(diff, dtype=float)
+    diff = diff[np.isfinite(diff) &amp; (diff != 0)]
+    if len(diff) == 0:
+        return {&#x27;n&#x27;: 0, &#x27;w_plus&#x27;: 0.0, &#x27;p_two_sided&#x27;: 1.0, &#x27;p_greater&#x27;: 1.0}
+
+    ranks = pd.Series(np.abs(diff)).rank(method=&#x27;average&#x27;).to_numpy()
+    doubled_ranks = np.rint(2 * ranks).astype(int)
+    observed = int(doubled_ranks[diff &gt; 0].sum())
+    total_rank = int(doubled_ranks.sum())
+
+    counts = [0] * (total_rank + 1)
+    counts[0] = 1
+    reachable = 0
+    for rank in doubled_ranks:
+        for score in range(reachable, -1, -1):
+            if counts[score]:
+                counts[score + rank] += counts[score]
+        reachable += rank
+
+    denominator = 2 ** len(doubled_ranks)
+    p_greater = sum(counts[observed:]) / denominator
+    p_less = sum(counts[:observed + 1]) / denominator
+    return {
+        &#x27;n&#x27;: len(diff),
+        &#x27;w_plus&#x27;: observed / 2,
+        &#x27;p_two_sided&#x27;: min(1.0, 2 * min(p_greater, p_less)),
+        &#x27;p_greater&#x27;: p_greater,
+    }
+
+
+def holm_adjust(p_values):
+    p_values = pd.Series(p_values, dtype=float)
+    order = p_values.sort_values().index
+    adjusted = pd.Series(index=p_values.index, dtype=float)
+    running_max = 0.0
+    m = len(p_values)
+    for position, index in enumerate(order):
+        running_max = max(running_max, min(1.0, p_values[index] * (m - position)))
+        adjusted[index] = running_max
+    return adjusted
+</code></pre></details></section><section class="markdown cell"><h2>3. Task 1 — Diebold–Mariano cho ablation Copper trên nhánh Direct</h2>
+<p>FS02–FS03 là đối chứng trực tiếp cho bộ biến của bài báo. FS04–FS05 là ablation thứ hai. Mỗi kiểm định ghép hai chuỗi absolute error theo cùng timestamp. Loss differential dương nghĩa là cấu hình có Copper tốt hơn. P-value DM hai phía được hiệu chỉnh Holm trên toàn bộ 48 cấu hình.</p></section><section class="code-cell cell"><details><summary>Code</summary><pre class="code"><code>PREDICTION_PAIRS = [
+    (&#x27;PAPER&#x27;, &#x27;FS02_PAPER_CU&#x27;, &#x27;FS03_PAPER_EXO&#x27;),
+    (&#x27;METALS&#x27;, &#x27;FS04_METALS_CU&#x27;, &#x27;FS05_METALS_EXO&#x27;),
+]
+DM_MODELS = [&#x27;lstm_direct&#x27;, &#x27;gru_direct&#x27;]
+dm_rows = []
+
+for family, with_fs, without_fs in PREDICTION_PAIRS:
+    for model in DM_MODELS:
+        with_copper = predictions.loc[
+            (predictions[&#x27;feature_set&#x27;] == with_fs) &amp; (predictions[&#x27;model&#x27;] == model)
+        ]
+        without_copper = predictions.loc[
+            (predictions[&#x27;feature_set&#x27;] == without_fs) &amp; (predictions[&#x27;model&#x27;] == model)
+        ]
+        with_keys = set(map(tuple, with_copper[[&#x27;ratio&#x27;, &#x27;scheme&#x27;, &#x27;seed&#x27;]].drop_duplicates().to_numpy()))
+        without_keys = set(map(tuple, without_copper[[&#x27;ratio&#x27;, &#x27;scheme&#x27;, &#x27;seed&#x27;]].drop_duplicates().to_numpy()))
+        common_keys = sorted(with_keys &amp; without_keys)
+        assert len(common_keys) == 12
+
+        for ratio, scheme, seed in common_keys:
+            left = with_copper.loc[
+                (with_copper[&#x27;ratio&#x27;] == ratio)
+                &amp; (with_copper[&#x27;scheme&#x27;] == scheme)
+                &amp; (with_copper[&#x27;seed&#x27;] == seed),
+                [&#x27;Date&#x27;, &#x27;actual&#x27;, &#x27;pred&#x27;],
+            ].rename(columns={&#x27;actual&#x27;: &#x27;actual_with&#x27;, &#x27;pred&#x27;: &#x27;pred_with&#x27;})
+            right = without_copper.loc[
+                (without_copper[&#x27;ratio&#x27;] == ratio)
+                &amp; (without_copper[&#x27;scheme&#x27;] == scheme)
+                &amp; (without_copper[&#x27;seed&#x27;] == seed),
+                [&#x27;Date&#x27;, &#x27;actual&#x27;, &#x27;pred&#x27;],
+            ].rename(columns={&#x27;actual&#x27;: &#x27;actual_without&#x27;, &#x27;pred&#x27;: &#x27;pred_without&#x27;})
+            paired = left.merge(right, on=&#x27;Date&#x27;, validate=&#x27;one_to_one&#x27;).sort_values(&#x27;Date&#x27;)
+            assert len(paired) == len(left) == len(right)
+            assert np.allclose(paired[&#x27;actual_with&#x27;], paired[&#x27;actual_without&#x27;])
+
+            loss_with = np.abs(paired[&#x27;actual_with&#x27;] - paired[&#x27;pred_with&#x27;])
+            loss_without = np.abs(paired[&#x27;actual_without&#x27;] - paired[&#x27;pred_without&#x27;])
+            loss_diff = loss_without - loss_with
+            test = dm_hac(loss_diff)
+            dm_rows.append({
+                &#x27;family&#x27;: family,
+                &#x27;model&#x27;: model,
+                &#x27;ratio&#x27;: ratio,
+                &#x27;scheme&#x27;: scheme,
+                &#x27;seed&#x27;: seed,
+                &#x27;n_timestamps&#x27;: test[&#x27;n&#x27;],
+                &#x27;hac_lag&#x27;: test[&#x27;hac_lag&#x27;],
+                &#x27;mae_with_copper&#x27;: loss_with.mean(),
+                &#x27;mae_without_copper&#x27;: loss_without.mean(),
+                &#x27;mean_loss_diff&#x27;: test[&#x27;mean_loss_diff&#x27;],
+                &#x27;dm_stat&#x27;: test[&#x27;dm_stat&#x27;],
+                &#x27;dm_p_raw&#x27;: test[&#x27;p_two_sided&#x27;],
+            })
+
+dm_results = pd.DataFrame(dm_rows)
+assert len(dm_results) == 48
+dm_results[&#x27;dm_p_holm_48&#x27;] = holm_adjust(dm_results[&#x27;dm_p_raw&#x27;])
+
+summary_rows = []
+for family, part in dm_results.groupby(&#x27;family&#x27;):
+    mae_with = part[&#x27;mae_with_copper&#x27;].mean()
+    mae_without = part[&#x27;mae_without_copper&#x27;].mean()
+    summary_rows.append({
+        &#x27;family&#x27;: family,
+        &#x27;configurations&#x27;: len(part),
+        &#x27;mae_with_copper&#x27;: mae_with,
+        &#x27;mae_without_copper&#x27;: mae_without,
+        &#x27;mae_reduction_pct&#x27;: 100 * (mae_without - mae_with) / mae_without,
+        &#x27;with_copper_better&#x27;: int((part[&#x27;mean_loss_diff&#x27;] &gt; 0).sum()),
+        &#x27;significant_with_copper&#x27;: int(((part[&#x27;dm_p_holm_48&#x27;] &lt; 0.05) &amp; (part[&#x27;mean_loss_diff&#x27;] &gt; 0)).sum()),
+        &#x27;significant_without_copper&#x27;: int(((part[&#x27;dm_p_holm_48&#x27;] &lt; 0.05) &amp; (part[&#x27;mean_loss_diff&#x27;] &lt; 0)).sum()),
+    })
+dm_summary = pd.DataFrame(summary_rows).sort_values(&#x27;family&#x27;)
+
+model_rows = []
+for (family, model), part in dm_results.groupby([&#x27;family&#x27;, &#x27;model&#x27;]):
+    mae_with = part[&#x27;mae_with_copper&#x27;].mean()
+    mae_without = part[&#x27;mae_without_copper&#x27;].mean()
+    model_rows.append({
+        &#x27;family&#x27;: family,
+        &#x27;model&#x27;: model,
+        &#x27;with_copper_better&#x27;: int((part[&#x27;mean_loss_diff&#x27;] &gt; 0).sum()),
+        &#x27;significant_with_copper&#x27;: int(((part[&#x27;dm_p_holm_48&#x27;] &lt; 0.05) &amp; (part[&#x27;mean_loss_diff&#x27;] &gt; 0)).sum()),
+        &#x27;significant_without_copper&#x27;: int(((part[&#x27;dm_p_holm_48&#x27;] &lt; 0.05) &amp; (part[&#x27;mean_loss_diff&#x27;] &lt; 0)).sum()),
+        &#x27;mae_with_copper&#x27;: mae_with,
+        &#x27;mae_without_copper&#x27;: mae_without,
+        &#x27;mae_reduction_pct&#x27;: 100 * (mae_without - mae_with) / mae_without,
+    })
+dm_model_summary = pd.DataFrame(model_rows).sort_values([&#x27;family&#x27;, &#x27;model&#x27;])
+
+display(dm_summary.round(6))
+display(dm_model_summary.round(6))
+display(dm_results.loc[dm_results[&#x27;family&#x27;] == &#x27;PAPER&#x27;].sort_values([&#x27;model&#x27;, &#x27;ratio&#x27;, &#x27;scheme&#x27;]).round(6))
+</code></pre></details><div class="outputs"><table class="dataframe dataframe">
+  <thead>
+    <tr style="text-align: right;">
+      <th></th>
+      <th>family</th>
+      <th>configurations</th>
+      <th>mae_with_copper</th>
+      <th>mae_without_copper</th>
+      <th>mae_reduction_pct</th>
+      <th>with_copper_better</th>
+      <th>significant_with_copper</th>
+      <th>significant_without_copper</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <th>0</th>
+      <td>METALS</td>
+      <td>24</td>
+      <td>0.56556</td>
+      <td>0.712099</td>
+      <td>20.578527</td>
+      <td>18</td>
+      <td>14</td>
+      <td>3</td>
+    </tr>
+    <tr>
+      <th>1</th>
+      <td>PAPER</td>
+      <td>24</td>
+      <td>0.60143</td>
+      <td>0.802182</td>
+      <td>25.025774</td>
+      <td>19</td>
+      <td>17</td>
+      <td>3</td>
+    </tr>
+  </tbody>
+</table><table class="dataframe dataframe">
+  <thead>
+    <tr style="text-align: right;">
+      <th></th>
+      <th>family</th>
+      <th>model</th>
+      <th>with_copper_better</th>
+      <th>significant_with_copper</th>
+      <th>significant_without_copper</th>
+      <th>mae_with_copper</th>
+      <th>mae_without_copper</th>
+      <th>mae_reduction_pct</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <th>0</th>
+      <td>METALS</td>
+      <td>gru_direct</td>
+      <td>11</td>
+      <td>8</td>
+      <td>1</td>
+      <td>0.356501</td>
+      <td>0.478429</td>
+      <td>25.484982</td>
+    </tr>
+    <tr>
+      <th>1</th>
+      <td>METALS</td>
+      <td>lstm_direct</td>
+      <td>7</td>
+      <td>6</td>
+      <td>2</td>
+      <td>0.774618</td>
+      <td>0.945770</td>
+      <td>18.096541</td>
+    </tr>
+    <tr>
+      <th>2</th>
+      <td>PAPER</td>
+      <td>gru_direct</td>
+      <td>10</td>
+      <td>9</td>
+      <td>0</td>
+      <td>0.376071</td>
+      <td>0.544838</td>
+      <td>30.975682</td>
+    </tr>
+    <tr>
+      <th>3</th>
+      <td>PAPER</td>
+      <td>lstm_direct</td>
+      <td>9</td>
+      <td>8</td>
+      <td>3</td>
+      <td>0.826789</td>
+      <td>1.059527</td>
+      <td>21.966165</td>
+    </tr>
+  </tbody>
+</table><table class="dataframe dataframe">
+  <thead>
+    <tr style="text-align: right;">
+      <th></th>
+      <th>family</th>
+      <th>model</th>
+      <th>ratio</th>
+      <th>scheme</th>
+      <th>seed</th>
+      <th>n_timestamps</th>
+      <th>hac_lag</th>
+      <th>mae_with_copper</th>
+      <th>mae_without_copper</th>
+      <th>mean_loss_diff</th>
+      <th>dm_stat</th>
+      <th>dm_p_raw</th>
+      <th>dm_p_holm_48</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <th>12</th>
+      <td>PAPER</td>
+      <td>gru_direct</td>
+      <td>0.800</td>
+      <td>expanding</td>
+      <td>42</td>
+      <td>542</td>
+      <td>5</td>
+      <td>0.346200</td>
+      <td>0.625431</td>
+      <td>0.279231</td>
+      <td>8.586508</td>
+      <td>0.000000</td>
+      <td>0.000000</td>
+    </tr>
+    <tr>
+      <th>13</th>
+      <td>PAPER</td>
+      <td>gru_direct</td>
+      <td>0.800</td>
+      <td>recency_weighted</td>
+      <td>42</td>
+      <td>542</td>
+      <td>5</td>
+      <td>0.440283</td>
+      <td>0.368338</td>
+      <td>-0.071946</td>
+      <td>-2.743799</td>
+      <td>0.006073</td>
+      <td>0.060733</td>
+    </tr>
+    <tr>
+      <th>14</th>
+      <td>PAPER</td>
+      <td>gru_direct</td>
+      <td>0.800</td>
+      <td>rolling_756</td>
+      <td>42</td>
+      <td>542</td>
+      <td>5</td>
+      <td>0.538506</td>
+      <td>0.657399</td>
+      <td>0.118892</td>
+      <td>4.481259</td>
+      <td>0.000007</td>
+      <td>0.000126</td>
+    </tr>
+    <tr>
+      <th>15</th>
+      <td>PAPER</td>
+      <td>gru_direct</td>
+      <td>0.900</td>
+      <td>expanding</td>
+      <td>42</td>
+      <td>271</td>
+      <td>4</td>
+      <td>0.247893</td>
+      <td>0.426466</td>
+      <td>0.178572</td>
+      <td>8.478893</td>
+      <td>0.000000</td>
+      <td>0.000000</td>
+    </tr>
+    <tr>
+      <th>16</th>
+      <td>PAPER</td>
+      <td>gru_direct</td>
+      <td>0.900</td>
+      <td>recency_weighted</td>
+      <td>42</td>
+      <td>271</td>
+      <td>4</td>
+      <td>0.254495</td>
+      <td>0.594808</td>
+      <td>0.340314</td>
+      <td>5.277758</td>
+      <td>0.000000</td>
+      <td>0.000002</td>
+    </tr>
+    <tr>
+      <th>17</th>
+      <td>PAPER</td>
+      <td>gru_direct</td>
+      <td>0.900</td>
+      <td>rolling_756</td>
+      <td>42</td>
+      <td>271</td>
+      <td>4</td>
+      <td>0.492330</td>
+      <td>0.448624</td>
+      <td>-0.043706</td>
+      <td>-1.406799</td>
+      <td>0.159487</td>
+      <td>0.956923</td>
+    </tr>
+    <tr>
+      <th>18</th>
+      <td>PAPER</td>
+      <td>gru_direct</td>
+      <td>0.925</td>
+      <td>expanding</td>
+      <td>42</td>
+      <td>204</td>
+      <td>4</td>
+      <td>0.268422</td>
+      <td>0.519547</td>
+      <td>0.251126</td>
+      <td>7.690585</td>
+      <td>0.000000</td>
+      <td>0.000000</td>
+    </tr>
+    <tr>
+      <th>19</th>
+      <td>PAPER</td>
+      <td>gru_direct</td>
+      <td>0.925</td>
+      <td>recency_weighted</td>
+      <td>42</td>
+      <td>204</td>
+      <td>4</td>
+      <td>0.232123</td>
+      <td>0.547028</td>
+      <td>0.314904</td>
+      <td>11.471231</td>
+      <td>0.000000</td>
+      <td>0.000000</td>
+    </tr>
+    <tr>
+      <th>20</th>
+      <td>PAPER</td>
+      <td>gru_direct</td>
+      <td>0.925</td>
+      <td>rolling_756</td>
+      <td>42</td>
+      <td>204</td>
+      <td>4</td>
+      <td>0.414124</td>
+      <td>0.519233</td>
+      <td>0.105109</td>
+      <td>5.379085</td>
+      <td>0.000000</td>
+      <td>0.000001</td>
+    </tr>
+    <tr>
+      <th>21</th>
+      <td>PAPER</td>
+      <td>gru_direct</td>
+      <td>0.950</td>
+      <td>expanding</td>
+      <td>42</td>
+      <td>136</td>
+      <td>4</td>
+      <td>0.477877</td>
+      <td>0.704588</td>
+      <td>0.226711</td>
+      <td>7.324471</td>
+      <td>0.000000</td>
+      <td>0.000000</td>
+    </tr>
+    <tr>
+      <th>22</th>
+      <td>PAPER</td>
+      <td>gru_direct</td>
+      <td>0.950</td>
+      <td>recency_weighted</td>
+      <td>42</td>
+      <td>136</td>
+      <td>4</td>
+      <td>0.445802</td>
+      <td>0.493267</td>
+      <td>0.047465</td>
+      <td>1.827819</td>
+      <td>0.067577</td>
+      <td>0.473037</td>
+    </tr>
+    <tr>
+      <th>23</th>
+      <td>PAPER</td>
+      <td>gru_direct</td>
+      <td>0.950</td>
+      <td>rolling_756</td>
+      <td>42</td>
+      <td>136</td>
+      <td>4</td>
+      <td>0.354794</td>
+      <td>0.633330</td>
+      <td>0.278536</td>
+      <td>7.459222</td>
+      <td>0.000000</td>
+      <td>0.000000</td>
+    </tr>
+    <tr>
+      <th>0</th>
+      <td>PAPER</td>
+      <td>lstm_direct</td>
+      <td>0.800</td>
+      <td>expanding</td>
+      <td>42</td>
+      <td>542</td>
+      <td>5</td>
+      <td>0.432027</td>
+      <td>0.626871</td>
+      <td>0.194844</td>
+      <td>6.881460</td>
+      <td>0.000000</td>
+      <td>0.000000</td>
+    </tr>
+    <tr>
+      <th>1</th>
+      <td>PAPER</td>
+      <td>lstm_direct</td>
+      <td>0.800</td>
+      <td>recency_weighted</td>
+      <td>42</td>
+      <td>542</td>
+      <td>5</td>
+      <td>0.950984</td>
+      <td>0.985067</td>
+      <td>0.034083</td>
+      <td>3.368393</td>
+      <td>0.000756</td>
+      <td>0.010585</td>
+    </tr>
+    <tr>
+      <th>2</th>
+      <td>PAPER</td>
+      <td>lstm_direct</td>
+      <td>0.800</td>
+      <td>rolling_756</td>
+      <td>42</td>
+      <td>542</td>
+      <td>5</td>
+      <td>1.366816</td>
+      <td>0.986493</td>
+      <td>-0.380323</td>
+      <td>-21.356680</td>
+      <td>0.000000</td>
+      <td>0.000000</td>
+    </tr>
+    <tr>
+      <th>3</th>
+      <td>PAPER</td>
+      <td>lstm_direct</td>
+      <td>0.900</td>
+      <td>expanding</td>
+      <td>42</td>
+      <td>271</td>
+      <td>4</td>
+      <td>1.163964</td>
+      <td>1.145988</td>
+      <td>-0.017976</td>
+      <td>-3.257313</td>
+      <td>0.001125</td>
+      <td>0.014621</td>
+    </tr>
+    <tr>
+      <th>4</th>
+      <td>PAPER</td>
+      <td>lstm_direct</td>
+      <td>0.900</td>
+      <td>recency_weighted</td>
+      <td>42</td>
+      <td>271</td>
+      <td>4</td>
+      <td>0.564051</td>
+      <td>0.686208</td>
+      <td>0.122158</td>
+      <td>7.890091</td>
+      <td>0.000000</td>
+      <td>0.000000</td>
+    </tr>
+    <tr>
+      <th>5</th>
+      <td>PAPER</td>
+      <td>lstm_direct</td>
+      <td>0.900</td>
+      <td>rolling_756</td>
+      <td>42</td>
+      <td>271</td>
+      <td>4</td>
+      <td>0.918796</td>
+      <td>1.062130</td>
+      <td>0.143334</td>
+      <td>4.283968</td>
+      <td>0.000018</td>
+      <td>0.000294</td>
+    </tr>
+    <tr>
+      <th>6</th>
+      <td>PAPER</td>
+      <td>lstm_direct</td>
+      <td>0.925</td>
+      <td>expanding</td>
+      <td>42</td>
+      <td>204</td>
+      <td>4</td>
+      <td>0.402368</td>
+      <td>1.463088</td>
+      <td>1.060720</td>
+      <td>38.136458</td>
+      <td>0.000000</td>
+      <td>0.000000</td>
+    </tr>
+    <tr>
+      <th>7</th>
+      <td>PAPER</td>
+      <td>lstm_direct</td>
+      <td>0.925</td>
+      <td>recency_weighted</td>
+      <td>42</td>
+      <td>204</td>
+      <td>4</td>
+      <td>0.680279</td>
+      <td>1.269996</td>
+      <td>0.589718</td>
+      <td>46.564439</td>
+      <td>0.000000</td>
+      <td>0.000000</td>
+    </tr>
+    <tr>
+      <th>8</th>
+      <td>PAPER</td>
+      <td>lstm_direct</td>
+      <td>0.925</td>
+      <td>rolling_756</td>
+      <td>42</td>
+      <td>204</td>
+      <td>4</td>
+      <td>1.228976</td>
+      <td>1.257863</td>
+      <td>0.028887</td>
+      <td>2.550405</td>
+      <td>0.010760</td>
+      <td>0.096838</td>
+    </tr>
+    <tr>
+      <th>9</th>
+      <td>PAPER</td>
+      <td>lstm_direct</td>
+      <td>0.950</td>
+      <td>expanding</td>
+      <td>42</td>
+      <td>136</td>
+      <td>4</td>
+      <td>0.452410</td>
+      <td>1.539318</td>
+      <td>1.086908</td>
+      <td>72.040192</td>
+      <td>0.000000</td>
+      <td>0.000000</td>
+    </tr>
+    <tr>
+      <th>10</th>
+      <td>PAPER</td>
+      <td>lstm_direct</td>
+      <td>0.950</td>
+      <td>recency_weighted</td>
+      <td>42</td>
+      <td>136</td>
+      <td>4</td>
+      <td>0.586517</td>
+      <td>0.861586</td>
+      <td>0.275069</td>
+      <td>16.482968</td>
+      <td>0.000000</td>
+      <td>0.000000</td>
+    </tr>
+    <tr>
+      <th>11</th>
+      <td>PAPER</td>
+      <td>lstm_direct</td>
+      <td>0.950</td>
+      <td>rolling_756</td>
+      <td>42</td>
+      <td>136</td>
+      <td>4</td>
+      <td>1.174286</td>
+      <td>0.829712</td>
+      <td>-0.344573</td>
+      <td>-14.475657</td>
+      <td>0.000000</td>
+      <td>0.000000</td>
+    </tr>
+  </tbody>
+</table></div></section><section class="markdown cell"><p><strong>Diễn giải:</strong> Trên đúng cặp FS02–FS03 của bài báo, cấu hình có Copper tốt hơn ở 19/24 cấu hình và 17/24 cấu hình vẫn có ý nghĩa sau DM-HAC cùng hiệu chỉnh Holm. Đây là bằng chứng prediction-level; không dùng Wilcoxon cho câu 1.</p></section><section class="markdown cell"><h2>4. Task 2 — Wilcoxon xếp hạng phương pháp trên FS có Copper</h2>
+<p>Mỗi phương pháp được ghép theo cùng <code>feature_set × ratio × scheme</code>; MAE của năm seed được lấy trung bình trong từng cấu hình. Wilcoxon exact signed-rank hai phía so sánh iTransformer Residual với từng đối thủ, sau đó hiệu chỉnh Holm cho bảy phép thử.</p></section><section class="code-cell cell"><details><summary>Code</summary><pre class="code"><code>balanced = metrics.loc[
+    metrics[&#x27;model&#x27;].isin(METHODS_5SEED) &amp; metrics[&#x27;feature_set&#x27;].isin(COPPER_FS)
+].copy()
+balanced = balanced.loc[
+    [(ratio, scheme) in COMMON_CONFIGS for ratio, scheme in zip(balanced[&#x27;ratio&#x27;], balanced[&#x27;scheme&#x27;])]
+]
+
+wide_seed = balanced.pivot_table(
+    index=[&#x27;feature_set&#x27;, &#x27;ratio&#x27;, &#x27;scheme&#x27;, &#x27;seed&#x27;], columns=&#x27;model&#x27;, values=&#x27;mae&#x27;, aggfunc=&#x27;first&#x27;
+).dropna(subset=METHODS_5SEED)
+wide_config = wide_seed.groupby(level=[&#x27;feature_set&#x27;, &#x27;ratio&#x27;, &#x27;scheme&#x27;]).mean()
+assert wide_seed.shape == (120, 8)
+assert wide_config.shape == (24, 8)
+
+config_ranks = wide_config[METHODS_5SEED].rank(axis=1, method=&#x27;average&#x27;, ascending=True)
+ranking = pd.DataFrame({
+    &#x27;mean_mae&#x27;: wide_config[METHODS_5SEED].mean(),
+    &#x27;median_mae&#x27;: wide_config[METHODS_5SEED].median(),
+    &#x27;average_rank&#x27;: config_ranks.mean(),
+    &#x27;configuration_wins&#x27;: (config_ranks == 1).sum(),
+}).sort_values(&#x27;mean_mae&#x27;)
+ranking.insert(0, &#x27;rank&#x27;, np.arange(1, len(ranking) + 1))
+
+seed_ranks = wide_seed[METHODS_5SEED].rank(axis=1, method=&#x27;average&#x27;, ascending=True)
+print(f&#x27;iTransformer Residual thắng {(seed_ranks[&quot;PP3 iTransformer Residual&quot;] == 1).sum()}/120 lượt seed×cấu hình.&#x27;)
+display(ranking.round({&#x27;mean_mae&#x27;: 6, &#x27;median_mae&#x27;: 6, &#x27;average_rank&#x27;: 3}))
+</code></pre></details><div class="outputs"><pre class="output">iTransformer Residual thắng 48/120 lượt seed×cấu hình.
+</pre><table class="dataframe dataframe">
+  <thead>
+    <tr style="text-align: right;">
+      <th></th>
+      <th>rank</th>
+      <th>mean_mae</th>
+      <th>median_mae</th>
+      <th>average_rank</th>
+      <th>configuration_wins</th>
+    </tr>
+    <tr>
+      <th>model</th>
+      <th></th>
+      <th></th>
+      <th></th>
+      <th></th>
+      <th></th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <th>PP3 iTransformer Residual</th>
+      <td>1</td>
+      <td>0.077976</td>
+      <td>0.077066</td>
+      <td>2.125</td>
+      <td>12</td>
+    </tr>
+    <tr>
+      <th>PP5 Hybrid ARIMA-GRU</th>
+      <td>2</td>
+      <td>0.078643</td>
+      <td>0.077907</td>
+      <td>2.500</td>
+      <td>3</td>
+    </tr>
+    <tr>
+      <th>PP2 TPE-LSTM Residual</th>
+      <td>3</td>
+      <td>0.078743</td>
+      <td>0.078931</td>
+      <td>2.708</td>
+      <td>4</td>
+    </tr>
+    <tr>
+      <th>PP2 SA-LSTM Residual</th>
+      <td>4</td>
+      <td>0.081705</td>
+      <td>0.078234</td>
+      <td>2.667</td>
+      <td>5</td>
+    </tr>
+    <tr>
+      <th>PP5 GRU Direct</th>
+      <td>5</td>
+      <td>0.310902</td>
+      <td>0.306020</td>
+      <td>5.417</td>
+      <td>0</td>
+    </tr>
+    <tr>
+      <th>PP2 TPE-LSTM Direct</th>
+      <td>6</td>
+      <td>0.457048</td>
+      <td>0.450115</td>
+      <td>6.167</td>
+      <td>0</td>
+    </tr>
+    <tr>
+      <th>PP2 SA-LSTM Direct</th>
+      <td>7</td>
+      <td>0.515551</td>
+      <td>0.492418</td>
+      <td>6.417</td>
+      <td>0</td>
+    </tr>
+    <tr>
+      <th>PP3 iTransformer Direct</th>
+      <td>8</td>
+      <td>1.388134</td>
+      <td>1.365422</td>
+      <td>8.000</td>
+      <td>0</td>
+    </tr>
+  </tbody>
+</table></div></section><section class="code-cell cell"><details><summary>Code</summary><pre class="code"><code>best_method = ranking.index[0]
+pairwise_rows = []
+for opponent in ranking.index[1:]:
+    difference = wide_config[opponent] - wide_config[best_method]
+    test = wilcoxon_exact(difference)
+    pairwise_rows.append({
+        &#x27;best_method&#x27;: best_method,
+        &#x27;opponent&#x27;: opponent,
+        &#x27;wins&#x27;: int((difference &gt; 0).sum()),
+        &#x27;losses&#x27;: int((difference &lt; 0).sum()),
+        &#x27;ties&#x27;: int((difference == 0).sum()),
+        &#x27;mae_reduction_pct&#x27;: 100 * (wide_config[opponent].mean() - wide_config[best_method].mean()) / wide_config[opponent].mean(),
+        &#x27;wilcoxon_p_raw&#x27;: test[&#x27;p_two_sided&#x27;],
+    })
+
+pairwise = pd.DataFrame(pairwise_rows)
+pairwise[&#x27;wilcoxon_p_holm&#x27;] = holm_adjust(pairwise[&#x27;wilcoxon_p_raw&#x27;])
+pairwise = pairwise.sort_values(&#x27;wilcoxon_p_holm&#x27;)
+display(pairwise.round({
+    &#x27;mae_reduction_pct&#x27;: 2,
+    &#x27;wilcoxon_p_raw&#x27;: 6,
+    &#x27;wilcoxon_p_holm&#x27;: 6,
+}))
+</code></pre></details><div class="outputs"><table class="dataframe dataframe">
+  <thead>
+    <tr style="text-align: right;">
+      <th></th>
+      <th>best_method</th>
+      <th>opponent</th>
+      <th>wins</th>
+      <th>losses</th>
+      <th>ties</th>
+      <th>mae_reduction_pct</th>
+      <th>wilcoxon_p_raw</th>
+      <th>wilcoxon_p_holm</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <th>3</th>
+      <td>PP3 iTransformer Residual</td>
+      <td>PP5 GRU Direct</td>
+      <td>24</td>
+      <td>0</td>
+      <td>0</td>
+      <td>74.92</td>
+      <td>0.000000</td>
+      <td>0.000001</td>
+    </tr>
+    <tr>
+      <th>6</th>
+      <td>PP3 iTransformer Residual</td>
+      <td>PP3 iTransformer Direct</td>
+      <td>24</td>
+      <td>0</td>
+      <td>0</td>
+      <td>94.38</td>
+      <td>0.000000</td>
+      <td>0.000001</td>
+    </tr>
+    <tr>
+      <th>5</th>
+      <td>PP3 iTransformer Residual</td>
+      <td>PP2 SA-LSTM Direct</td>
+      <td>24</td>
+      <td>0</td>
+      <td>0</td>
+      <td>84.88</td>
+      <td>0.000000</td>
+      <td>0.000001</td>
+    </tr>
+    <tr>
+      <th>4</th>
+      <td>PP3 iTransformer Residual</td>
+      <td>PP2 TPE-LSTM Direct</td>
+      <td>24</td>
+      <td>0</td>
+      <td>0</td>
+      <td>82.94</td>
+      <td>0.000000</td>
+      <td>0.000001</td>
+    </tr>
+    <tr>
+      <th>2</th>
+      <td>PP3 iTransformer Residual</td>
+      <td>PP2 SA-LSTM Residual</td>
+      <td>16</td>
+      <td>8</td>
+      <td>0</td>
+      <td>4.56</td>
+      <td>0.015045</td>
+      <td>0.045135</td>
+    </tr>
+    <tr>
+      <th>0</th>
+      <td>PP3 iTransformer Residual</td>
+      <td>PP5 Hybrid ARIMA-GRU</td>
+      <td>16</td>
+      <td>8</td>
+      <td>0</td>
+      <td>0.85</td>
+      <td>0.078729</td>
+      <td>0.157459</td>
+    </tr>
+    <tr>
+      <th>1</th>
+      <td>PP3 iTransformer Residual</td>
+      <td>PP2 TPE-LSTM Residual</td>
+      <td>13</td>
+      <td>11</td>
+      <td>0</td>
+      <td>0.97</td>
+      <td>0.168810</td>
+      <td>0.168810</td>
+    </tr>
+  </tbody>
+</table></div></section><section class="code-cell cell"><details><summary>Code</summary><pre class="code"><code>leaders_by_fs = []
+for feature_set, group in wide_config.groupby(level=&#x27;feature_set&#x27;):
+    means = group[METHODS_5SEED].mean().sort_values()
+    leaders_by_fs.append({
+        &#x27;feature_set&#x27;: feature_set,
+        &#x27;best_method&#x27;: means.index[0],
+        &#x27;mean_mae&#x27;: means.iloc[0],
+    })
+leaders_by_fs = pd.DataFrame(leaders_by_fs)
+display(leaders_by_fs.round({&#x27;mean_mae&#x27;: 6}))
+</code></pre></details><div class="outputs"><table class="dataframe dataframe">
+  <thead>
+    <tr style="text-align: right;">
+      <th></th>
+      <th>feature_set</th>
+      <th>best_method</th>
+      <th>mean_mae</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <th>0</th>
+      <td>FS01</td>
+      <td>PP2 SA-LSTM Residual</td>
+      <td>0.075174</td>
+    </tr>
+    <tr>
+      <th>1</th>
+      <td>FS02</td>
+      <td>PP3 iTransformer Residual</td>
+      <td>0.078983</td>
+    </tr>
+    <tr>
+      <th>2</th>
+      <td>FS04</td>
+      <td>PP3 iTransformer Residual</td>
+      <td>0.075670</td>
+    </tr>
+    <tr>
+      <th>3</th>
+      <td>FS06</td>
+      <td>PP2 SA-LSTM Residual</td>
+      <td>0.075681</td>
+    </tr>
+  </tbody>
+</table></div></section><section class="markdown cell"><h2>5. Phân tích độ nhạy: đưa các phương pháp PP1 vào bằng panel seed 42</h2>
+<p>Các phương pháp PP1 chỉ có seed 42 trên toàn bộ sáu cấu hình chung. Panel dưới đây dùng đúng seed 42 cho mọi phương pháp để tránh ghép cặp không cân bằng.</p></section><section class="code-cell cell"><details><summary>Code</summary><pre class="code"><code>seed42 = metrics.loc[
+    metrics[&#x27;objective&#x27;].isin([&#x27;direct&#x27;, &#x27;residual&#x27;])
+    &amp; metrics[&#x27;feature_set&#x27;].isin(COPPER_FS)
+    &amp; (metrics[&#x27;seed&#x27;] == &#x27;42&#x27;)
+].copy()
+seed42 = seed42.loc[
+    [(ratio, scheme) in COMMON_CONFIGS for ratio, scheme in zip(seed42[&#x27;ratio&#x27;], seed42[&#x27;scheme&#x27;])]
+]
+wide42 = seed42.pivot_table(
+    index=[&#x27;feature_set&#x27;, &#x27;ratio&#x27;, &#x27;scheme&#x27;], columns=&#x27;model&#x27;, values=&#x27;mae&#x27;, aggfunc=&#x27;first&#x27;
+)
+eligible42 = [model for model in wide42.columns if wide42[model].notna().all()]
+wide42 = wide42[eligible42]
+assert wide42.shape == (24, 13)
+
+rank42 = wide42.rank(axis=1, method=&#x27;average&#x27;, ascending=True)
+summary42 = pd.DataFrame({
+    &#x27;mean_mae&#x27;: wide42.mean(),
+    &#x27;median_mae&#x27;: wide42.median(),
+    &#x27;average_rank&#x27;: rank42.mean(),
+    &#x27;configuration_wins&#x27;: (rank42 == 1).sum(),
+}).sort_values(&#x27;mean_mae&#x27;)
+display(summary42.round({&#x27;mean_mae&#x27;: 6, &#x27;median_mae&#x27;: 6, &#x27;average_rank&#x27;: 3}))
+
+best42 = summary42.index[0]
+for opponent in [&#x27;PP1 LSTM Residual&#x27;, &#x27;PP1 GRU Residual&#x27;]:
+    difference = wide42[opponent] - wide42[best42]
+    test = wilcoxon_exact(difference)
+    print(
+        f&#x27;{best42} vs {opponent}: &#x27;
+        f&#x27;{(difference &gt; 0).sum()} thắng, {(difference &lt; 0).sum()} thua, &#x27;
+        f&#x27;p hai phía = {test[&quot;p_two_sided&quot;]:.6f}&#x27;
+    )
+</code></pre></details><div class="outputs"><pre class="output">PP3 iTransformer Residual vs PP1 LSTM Residual: 12 thắng, 12 thua, p hai phía = 0.344877
+PP3 iTransformer Residual vs PP1 GRU Residual: 14 thắng, 10 thua, p hai phía = 0.704756
+</pre><table class="dataframe dataframe">
+  <thead>
+    <tr style="text-align: right;">
+      <th></th>
+      <th>mean_mae</th>
+      <th>median_mae</th>
+      <th>average_rank</th>
+      <th>configuration_wins</th>
+    </tr>
+    <tr>
+      <th>model</th>
+      <th></th>
+      <th></th>
+      <th></th>
+      <th></th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <th>PP3 iTransformer Residual</th>
+      <td>0.074921</td>
+      <td>0.076200</td>
+      <td>2.750</td>
+      <td>9</td>
+    </tr>
+    <tr>
+      <th>PP1 LSTM Residual</th>
+      <td>0.075155</td>
+      <td>0.076759</td>
+      <td>2.958</td>
+      <td>5</td>
+    </tr>
+    <tr>
+      <th>PP1 GRU Residual</th>
+      <td>0.075456</td>
+      <td>0.076149</td>
+      <td>3.042</td>
+      <td>5</td>
+    </tr>
+    <tr>
+      <th>PP2 TPE-LSTM Residual</th>
+      <td>0.076979</td>
+      <td>0.077159</td>
+      <td>4.375</td>
+      <td>1</td>
+    </tr>
+    <tr>
+      <th>PP2 SA-LSTM Residual</th>
+      <td>0.077818</td>
+      <td>0.077396</td>
+      <td>4.083</td>
+      <td>2</td>
+    </tr>
+    <tr>
+      <th>PP5 Hybrid ARIMA-GRU</th>
+      <td>0.078709</td>
+      <td>0.077996</td>
+      <td>4.958</td>
+      <td>2</td>
+    </tr>
+    <tr>
+      <th>PP1 Ridge Residual</th>
+      <td>0.079492</td>
+      <td>0.078534</td>
+      <td>5.833</td>
+      <td>0</td>
+    </tr>
+    <tr>
+      <th>PP1 GRU Direct</th>
+      <td>0.296098</td>
+      <td>0.263956</td>
+      <td>9.000</td>
+      <td>0</td>
+    </tr>
+    <tr>
+      <th>PP5 GRU Direct</th>
+      <td>0.296098</td>
+      <td>0.263956</td>
+      <td>9.167</td>
+      <td>0</td>
+    </tr>
+    <tr>
+      <th>PP2 TPE-LSTM Direct</th>
+      <td>0.424380</td>
+      <td>0.373331</td>
+      <td>10.333</td>
+      <td>0</td>
+    </tr>
+    <tr>
+      <th>PP2 SA-LSTM Direct</th>
+      <td>0.540457</td>
+      <td>0.417077</td>
+      <td>10.583</td>
+      <td>0</td>
+    </tr>
+    <tr>
+      <th>PP1 LSTM Direct</th>
+      <td>0.548369</td>
+      <td>0.459376</td>
+      <td>11.000</td>
+      <td>0</td>
+    </tr>
+    <tr>
+      <th>PP3 iTransformer Direct</th>
+      <td>1.442985</td>
+      <td>1.390164</td>
+      <td>12.917</td>
+      <td>0</td>
+    </tr>
+  </tbody>
+</table></div></section><section class="markdown cell"><h2>6. Kiểm tra tái lập các con số chính</h2></section><section class="code-cell cell"><details><summary>Code</summary><pre class="code"><code>paper_dm = dm_summary.loc[dm_summary[&#x27;family&#x27;] == &#x27;PAPER&#x27;].iloc[0]
+metals_dm = dm_summary.loc[dm_summary[&#x27;family&#x27;] == &#x27;METALS&#x27;].iloc[0]
+paper_gru_dm = dm_model_summary.loc[
+    (dm_model_summary[&#x27;family&#x27;] == &#x27;PAPER&#x27;) &amp; (dm_model_summary[&#x27;model&#x27;] == &#x27;gru_direct&#x27;)
+].iloc[0]
+
+assert np.isclose(paper_dm[&#x27;mae_with_copper&#x27;], 0.601430, atol=1e-6)
+assert np.isclose(paper_dm[&#x27;mae_without_copper&#x27;], 0.802182, atol=1e-6)
+assert int(paper_dm[&#x27;with_copper_better&#x27;]) == 19
+assert int(paper_dm[&#x27;significant_with_copper&#x27;]) == 17
+assert int(paper_dm[&#x27;significant_without_copper&#x27;]) == 3
+assert np.isclose(metals_dm[&#x27;mae_with_copper&#x27;], 0.565560, atol=1e-6)
+assert int(metals_dm[&#x27;with_copper_better&#x27;]) == 18
+assert int(metals_dm[&#x27;significant_with_copper&#x27;]) == 14
+assert int(paper_gru_dm[&#x27;significant_with_copper&#x27;]) == 9
+assert ranking.index[0] == &#x27;PP3 iTransformer Residual&#x27;
+assert np.isclose(ranking.iloc[0][&#x27;mean_mae&#x27;], 0.077976, atol=1e-6)
+assert int(ranking.iloc[0][&#x27;configuration_wins&#x27;]) == 12
+sa_comparison = pairwise.loc[pairwise[&#x27;opponent&#x27;] == &#x27;PP2 SA-LSTM Residual&#x27;].iloc[0]
+hybrid_comparison = pairwise.loc[pairwise[&#x27;opponent&#x27;] == &#x27;PP5 Hybrid ARIMA-GRU&#x27;].iloc[0]
+tpe_comparison = pairwise.loc[pairwise[&#x27;opponent&#x27;] == &#x27;PP2 TPE-LSTM Residual&#x27;].iloc[0]
+assert (int(sa_comparison[&#x27;wins&#x27;]), int(sa_comparison[&#x27;losses&#x27;])) == (16, 8)
+assert np.isclose(sa_comparison[&#x27;wilcoxon_p_holm&#x27;], 0.04513478, atol=1e-8)
+assert np.isclose(hybrid_comparison[&#x27;wilcoxon_p_holm&#x27;], 0.1574585, atol=1e-7)
+assert np.isclose(tpe_comparison[&#x27;wilcoxon_p_holm&#x27;], 0.1688097, atol=1e-7)
+assert summary42.index[0] == &#x27;PP3 iTransformer Residual&#x27;
+assert int(summary42.iloc[0][&#x27;configuration_wins&#x27;]) == 9
+
+print(&#x27;PASS — toàn bộ số liệu chính khớp báo cáo.&#x27;)
+</code></pre></details><div class="outputs"><pre class="output">PASS — toàn bộ số liệu chính khớp báo cáo.
+</pre></div></section><section class="markdown cell"><h2>7. Kết luận</h2>
+<ol>
+<li>Trên đúng bộ biến của bài báo, FS02 giảm MAE trung bình 25.03% so với FS03. Cấu hình có Copper tốt hơn ở 19/24 trường hợp; 17/24 trường hợp có ý nghĩa sau DM-HAC và Holm. Câu 1 không dùng Wilcoxon.</li>
+<li>iTransformer Residual dẫn đầu panel cân bằng theo MAE trung bình và số cấu hình thắng. Wilcoxon được dùng ở câu 2; sau Holm, iTransformer chưa khác có ý nghĩa so với Hybrid ARIMA-GRU và TPE-LSTM Residual.</li>
+<li>Các split lồng nhau và seed dùng chung tập test, nên kết quả là bằng chứng so sánh thực nghiệm, không phải chứng minh nhân quả tuyệt đối.</li>
+</ol></section></main></body>
+</html>
