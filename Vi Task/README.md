@@ -1,70 +1,87 @@
-﻿# Thực nghiệm iTransformer dự báo giá Copper
+# iTransformer dự báo giá Copper
 
-Thư mục này chứa bộ notebook FS01–FS06 phiên bản 5 seed (41–45), báo cáo và kết quả đã lưu. Cả sáu bộ đều hoàn tất 120/120 lượt neural và 12/12 baseline. ZIP FS06 là output cuối cùng sau checkpoint cũ trong notebook. Không chạy huấn luyện lại khi đóng gói.
+Thư mục này lưu notebook chạy riêng cho FS01–FS06, kết quả 5 seed (41–45), bảng tổng hợp và báo cáo. **Sáu ZIP trong `outputs/archives/` là nguồn kết quả chi tiết chính thức**; các bảng CSV trong `outputs/tables/five_seed/` được tái tạo từ những ZIP này.
 
-## Mục tiêu
+## Trạng thái chạy
 
-Dùng 22 phiên lịch sử để dự báo giá Copper phiên kế tiếp, so sánh sáu nhóm biến đầu vào, hai mục tiêu (Direct, Residual) và baseline Naive. Benchmark iTransformer–SA-LSTM là thí nghiệm riêng.
+Cả sáu ZIP đều ghi trạng thái `complete`. Mỗi feature set có 120/120 lượt huấn luyện iTransformer, 12/12 baseline Naive, 132 dòng metrics, 38.049 dòng dự báo theo ngày và 120 dòng kiểm định Diebold–Mariano (DM-HAC). Tổng cộng là 720 lượt neural, 72 baseline, 792 dòng metrics và 720 dòng DM.
 
-Dataset gồm 2.710 phiên từ 13/01/2016 đến 13/11/2026. FS01–FS05 dùng SHA-256 `a761a9082de36ad8724597ff1518e24bbf1a61676bd3164676e7f4218d275d83`; FS06 dùng `9580ede12d474c8f990556842d551dac176b3c16b2d6a4bffb7dc41dd54bf600`. Do fingerprint khác nhau, FS06 được báo cáo riêng, không gộp để xếp hạng feature set.
+| Feature set | Biến đầu vào X | K | Trạng thái | ZIP kết quả |
+|---|---|---:|---|---|
+| FS01_CU | Copper | 1 | Hoàn tất | [FS01 ZIP](outputs/archives/iTransformer_FS01_5Seeds_4085e7f01277.zip) |
+| FS02_PAPER_CU | Copper, WTI, Gold, Silver | 4 | Hoàn tất | [FS02 ZIP](outputs/archives/iTransformer_FS02_5Seeds_06e18a6553db.zip) |
+| FS03_PAPER_EXO | WTI, Gold, Silver | 3 | Hoàn tất | [FS03 ZIP](outputs/archives/iTransformer_FS03_5Seeds_d9a0a45ae284.zip) |
+| FS04_METALS_CU | Copper, Aluminium, Tin, Silver, Gold | 5 | Hoàn tất | [FS04 ZIP](outputs/archives/iTransformer_FS04_5Seeds_3a82eab61566.zip) |
+| FS05_METALS_EXO | Aluminium, Tin, Silver, Gold | 4 | Hoàn tất | [FS05 ZIP](outputs/archives/iTransformer_FS05_5Seeds_ba9f46661575.zip) |
+| FS06_WTI_CU | Copper, Aluminium, Tin, WTI | 4 | Hoàn tất | [FS06 ZIP](outputs/archives/iTransformer_FS06_5Seeds_0bdcbf893b7a.zip) |
 
-## Notebook
+FS03 và FS05 không đưa Copper vào X. Nhánh Residual vẫn dùng Copper quan sát tại `t−1` để khôi phục mức giá dự báo.
 
-| Notebook | Input X | Trạng thái |
-|---|---|---|
-| [FS01 Copper-only](notebooks/itransformer-fs01-cu-kaggle-final.ipynb) | Copper | Hoàn tất 120/120, baseline 12/12 |
-| [FS02 Paper + Copper](notebooks/itransformer-fs02-paper-cu-kaggle-final.ipynb) | Copper, WTI, Gold, Silver | Hoàn tất |
-| [FS03 Paper external](notebooks/itransformer-fs03-paper-exo-kaggle-final.ipynb) | WTI, Gold, Silver | Hoàn tất |
-| [FS04 Metals + Copper](notebooks/itransformer-fs04-metals-cu-kaggle-final.ipynb) | Copper, Aluminium, Tin, Silver, Gold | Hoàn tất |
-| [FS05 Metals external](notebooks/itransformer-fs05-metals-exo-kaggle-final.ipynb) | Aluminium, Tin, Silver, Gold | Hoàn tất |
-| [FS06 WTI + Copper](notebooks/itransformer-fs06-wti-cu-kaggle-final.ipynb) | Copper, Aluminium, Tin, WTI | Hoàn tất; kết quả tách riêng do fingerprint khác |
-| [Benchmark K=5 iTransformer vs SA-LSTM](iTransformer_vs_SA_LSTM_K5_Fair_FINAL_Colab.ipynb) | Aluminium, Tin, Silver, Gold, Copper | Thí nghiệm riêng |
+## Thiết kế thực nghiệm
 
-Trong FS03/FS05, Copper không nằm trong tensor X. Nhánh Residual vẫn dùng Copper(t−1) để khôi phục dự báo mức giá.
+- Dự báo Copper tại `t` từ 22 phiên quá khứ (`t−22 … t−1`), horizon 1; đầu vào mỗi mẫu có dạng `22 × K`.
+- Chia dữ liệu theo thời gian, không shuffle. Validation là 10% cuối của đoạn trước test; scaler chỉ fit trên train.
+- Năm seed: 41–45. Bốn tỷ lệ test: 80/20, 90/10, 92,5/7,5 và 95/5.
+- Ba chiến lược: `expanding`, `rolling_756` và `recency_weighted`; hai nhánh huấn luyện riêng: Direct và Residual.
+- Vì vậy, mỗi FS có `4 tỷ lệ × 3 chiến lược × 2 nhánh × 5 seed = 120` lượt neural. Naive được tính một lần cho mỗi cấu hình chia, tổng cộng 12 baseline/FS.
+- Mô hình: lookback 22; inverted embedding 48; hai encoder, mỗi encoder 4 attention head (key dimension 12), FFN 96 → 48; head Flatten → Dense(32, GELU) → Dropout(0,1) → Dense(1, linear). Huấn luyện bằng Adam, learning rate 0,0003, clipnorm 1,0, MSE, batch size 64, tối đa 65 epoch và EarlyStopping patience 9.
 
-## Cấu hình FS01–FS06
+## Kết quả MAE
 
-- Lookback 22, horizon 1; mỗi mẫu có shape 22 × K.
-- Inverted embedding 48; hai encoder, mỗi encoder có 4 attention head và FFN 96 → 48.
-- Adam, learning rate 0,0003, clipnorm 1,0; MSE; batch size 64; tối đa 65 epochs; EarlyStopping patience 9.
-- Seeds 41–45; bốn mốc chia thời gian 80%, 90%, 92,5%, 95%; ba chiến lược `expanding`, `rolling_756`, `recency_weighted`.
-- Mỗi FS có 120 lượt neural (4 mốc × 3 chiến lược × 2 mục tiêu × 5 seed) và 12 baseline Naive.
+MAE tính trên giá Copper thang gốc. Direct và Residual là trung bình 60 lượt mỗi nhánh trong từng FS (12 cấu hình × 5 seed); Naive là trung bình 12 cấu hình. “Residual thắng Naive” đếm số lượt seed–cấu hình Residual có MAE thấp hơn baseline tương ứng.
 
-## Kết quả FS01–FS05
-
-MAE Direct/Residual là trung bình 60 lượt (12 cấu hình × 5 seed); Naive là trung bình 12 cấu hình. Đơn vị là giá Copper trong dữ liệu.
-
-| Feature set | Direct MAE | Residual MAE | Naive MAE | Residual thắng Naive |
+| FS | Direct MAE | Residual MAE | Naive MAE | Residual thắng Naive |
 |---|---:|---:|---:|---:|
-| FS01_CU | 1,518896 | 0,073990 | 0,073500 | 23/60 |
-| FS02_PAPER_CU | 1,424573 | 0,076788 | 0,073500 | 13/60 |
-| FS03_PAPER_EXO | 1,484225 | 0,077026 | 0,073500 | 4/60 |
-| FS04_METALS_CU | 1,487418 | 0,074665 | 0,073500 | 14/60 |
-| FS05_METALS_EXO | 1,476126 | 0,074533 | 0,073500 | 14/60 |
+| FS01 | 1,518896 | 0,073989 | 0,073498 | 23/60 |
+| FS02 | 1,400761 | 0,077296 | 0,073498 | 7/60 |
+| FS03 | 1,484225 | 0,077026 | 0,073498 | 4/60 |
+| FS04 | 1,489792 | 0,074665 | 0,073498 | 14/60 |
+| FS05 | 1,476126 | 0,074533 | 0,073498 | 14/60 |
+| FS06* | 1,225048 | 0,079050 | 0,073498 | 16/60 |
 
-Trung bình FS01–FS05: Direct 1,478248; Residual 0,075400; Naive 0,073500. Residual thắng Naive 68/300 lượt so sánh seed–cấu hình.
+FS01–FS05 có cùng fingerprint dữ liệu SHA-256 `a761a9082de36ad8724597ff1518e24bbf1a61676bd3164676e7f4218d275d83`. Gộp mô tả trên nhóm dữ liệu chung này cho MAE Direct **1,473960**, Residual **0,075502** và Naive **0,073498**; Residual thắng Naive **62/300** lượt (20,7%). Residual giảm MAE rõ so với Direct nhưng trung bình vẫn cao hơn Naive 2,73%.
 
-## Kết quả FS06 riêng
+*FS06 dùng fingerprint khác (`9580ede12d474c8f990556842d551dac176b3c16b2d6a4bffb7dc41dd54bf600`), nên báo cáo riêng, không gộp để xếp hạng với FS01–FS05. Trên FS06, Residual MAE cao hơn Naive trung bình 7,55% và thắng ở 16/60 lượt.
 
-Trên fingerprint FS06, MAE trung bình là Direct **1,225048167**, Residual **0,079050344**, Naive **0,073498386**; Residual thắng baseline 16/60 lượt. Không gộp các số này với FS01–FS05 do khác fingerprint.
+Các số trên là thống kê mô tả; kết quả DM-HAC theo từng cấu hình và seed được cung cấp riêng, không suy rộng một kiểm định đơn lẻ thành kết luận tổng quát.
+
+## Metrics và kết quả chi tiết
+
+Mỗi ZIP chứa `metrics_by_seed.csv` (MAE, RMSE, MSE, MAPE, R², Directional Accuracy và thông tin run), `metrics_mean_std.csv`, `raw_predictions.csv`, predictions/metrics seed 42, `dm_vs_naive_by_seed.csv` (DM-HAC L1/L2 và p-value), bảng DM mô tả, `data_quality.csv`, lịch sử huấn luyện, cấu hình, trạng thái chạy và hình dự báo.
+
+Các bảng gộp toàn bộ sáu FS:
+
+- [Metrics theo seed và cấu hình — 792 dòng](outputs/tables/five_seed/metrics_by_seed_all_fs.csv)
+- [Metrics mean/std](outputs/tables/five_seed/metrics_mean_std_all_fs.csv)
+- [DM-HAC theo seed và cấu hình — 720 dòng](outputs/tables/five_seed/dm_vs_naive_by_seed_all_fs.csv)
+- [Tổng hợp MAE theo FS](outputs/tables/five_seed/feature_set_summary_all_fs.csv)
+- [Tổng hợp benchmark cùng fingerprint FS01–FS05 và FS06 riêng](outputs/tables/five_seed/benchmark_summary.csv)
+- [Trạng thái và kiểm tra từng ZIP](outputs/tables/five_seed/run_status.csv)
+- [Bảng MAE theo từng job](outputs/tables/five_seed/job_mae_seed41_45.csv)
+- [Bảng metrics chi tiết theo FS](outputs/tables/five_seed/)
+- [Biểu đồ MAE FS01–FS05](outputs/figures/five_seed/mean_mae_by_feature_set_fs01_fs05.png)
+
+Raw predictions và histories đầy đủ nằm trong ZIP tương ứng; không gộp chúng vào CSV để tránh lưu trùng dung lượng lớn.
+
+## Notebook và tài liệu
+
+Các notebook bên dưới được cấu hình cho một FS, chạy seeds 41–45 và có thể tiếp tục từ checkpoint ZIP. Cell outputs đã được xóa để tránh giữ lại log cũ; hãy dùng ZIP và CSV ở trên làm kết quả lưu chính thức:
+
+- [Notebook FS01](notebooks/itransformer-fs01-cu-kaggle-final.ipynb)
+- [Notebook FS02](notebooks/itransformer-fs02-paper-cu-kaggle-final.ipynb)
+- [Notebook FS03](notebooks/itransformer-fs03-paper-exo-kaggle-final.ipynb)
+- [Notebook FS04](notebooks/itransformer-fs04-metals-cu-kaggle-final.ipynb)
+- [Notebook FS05](notebooks/itransformer-fs05-metals-exo-kaggle-final.ipynb)
+- [Notebook FS06](notebooks/itransformer-fs06-wti-cu-kaggle-final.ipynb)
+
+Notebook so sánh iTransformer–SA-LSTM K=5 là thí nghiệm riêng: [iTransformer_vs_SA_LSTM_K5_Fair_FINAL_Colab.ipynb](iTransformer_vs_SA_LSTM_K5_Fair_FINAL_Colab.ipynb).
 
 - [Báo cáo thực nghiệm](docs/BAO_CAO_THUC_NGHIEM_ITRANSFORMER.md)
 - [Nhận xét kết quả 5 seed](docs/NHAN_XET_iTransformer_5SEEDS.md)
 - [Mô tả input, output và kiến trúc](docs/MO_TA_INPUT_OUTPUT_VA_KIEN_TRUC.md)
-- [Bảng tóm tắt FS01–FS05](outputs/tables/five_seed/feature_set_summary_fs01_fs05.csv)
-- [Bảng tóm tắt FS06](outputs/tables/five_seed/feature_set_summary_fs06_full_run.csv)
-- [MAE từng job, đủ sáu FS](outputs/tables/five_seed/job_mae_seed41_45.csv)
-- [Trạng thái chạy](outputs/tables/five_seed/run_status.csv)
-- [Bảng full-precision và DM của FS06](outputs/tables/five_seed/fs06_full_run/)
-- [ZIP đầy đủ FS06: metrics, raw predictions, histories](outputs/archives/iTransformer_FS06_5Seeds_0bdcbf893b7a.zip)
-- [Biểu đồ MAE FS01–FS05](outputs/figures/five_seed/mean_mae_by_feature_set_fs01_fs05.png)
-- [Danh mục hình dự báo](outputs/tables/five_seed/figure_manifest.csv)
+- [Nhận xét pipeline và input/output](Nhan_xet_iTransformer_Pipeline_Input_Output.md)
 
-Notebook FS06 còn hiển thị checkpoint cũ 80/120 và 8/12; ZIP cùng run key ghi lần chạy cuối đã hoàn tất 120/120 và 12/12. ZIP có 132 metric rows, 38.049 dòng predictions, 120 histories, 24 nhóm mean/std và bảng DM. MAE tính lại từ predictions khớp metrics trong sai số tối đa khoảng 3×10⁻⁸; số dòng dự báo mỗi job khớp `n_test`.
-
-Artifact chạy một seed cũ được lưu trong `outputs/figures/archive_seed42/` và `outputs/tables/archive_seed42/`. Các artifact benchmark K=5 ở `outputs/figures/` và `outputs/tables/cell_*.html` thuộc thí nghiệm riêng.
-
-## Cập nhật bảng và hình
+## Tạo lại bảng tổng hợp
 
 Từ thư mục `Vi Task`, chạy:
 
@@ -72,4 +89,4 @@ Từ thư mục `Vi Task`, chạy:
 python scripts/export_fiveseed_results.py
 ```
 
-Script đọc log notebook và ZIP FS06; không cần TensorFlow, không train lại và không tạo dự báo mới. Notebook được thiết kế chạy trên Kaggle: gắn đúng dataset của FS cần chạy, bật GPU nếu muốn, rồi chạy từ đầu đến cuối.
+Script kiểm tra tính toàn vẹn sáu ZIP, đối chiếu số lượt chạy, các metric, DM-HAC và độ dài raw predictions, rồi tái tạo bảng/biểu đồ tổng hợp. Script không huấn luyện lại mô hình.

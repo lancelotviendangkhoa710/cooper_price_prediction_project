@@ -1,7 +1,8 @@
-﻿feature_set,figure,source_notebook,description
-FS01_CU,outputs/figures/five_seed/FS01_CU_5seed_r0900_expanding.png,itransformer-fs01-cu-kaggle-final.ipynb,Saved notebook plot: actual Copper and 5-seed mean prediction; 90/10 expanding
-FS02_PAPER_CU,outputs/figures/five_seed/FS02_PAPER_CU_5seed_r0900_expanding.png,itransformer-fs02-paper-cu-kaggle-final.ipynb,Saved notebook plot: actual Copper and 5-seed mean prediction; 90/10 expanding
-FS03_PAPER_EXO,outputs/figures/five_seed/FS03_PAPER_EXO_5seed_r0900_expanding.png,itransformer-fs03-paper-exo-kaggle-final.ipynb,Saved notebook plot: actual Copper and 5-seed mean prediction; 90/10 expanding
-FS04_METALS_CU,outputs/figures/five_seed/FS04_METALS_CU_5seed_r0900_expanding.png,itransformer-fs04-metals-cu-kaggle-final.ipynb,Saved notebook plot: actual Copper and 5-seed mean prediction; 90/10 expanding
-FS05_METALS_EXO,outputs/figures/five_seed/FS05_METALS_EXO_5seed_r0900_expanding.png,itransformer-fs05-metals-exo-kaggle-final.ipynb,Saved notebook plot: actual Copper and 5-seed mean prediction; 90/10 expanding
-FS06_WTI_CU,outputs/figures/five_seed/FS06_WTI_CU_5seed_r0900_expanding.png,outputs/archives/iTransformer_FS06_5Seeds_0bdcbf893b7a.zip,Final ZIP plot: actual Copper and 5-seed mean prediction; 90/10 expanding
+﻿feature_set,figure,source_archive,description
+FS01_CU,outputs/figures/five_seed/FS01_CU_5seed_r0900_expanding.png,iTransformer_FS01_5Seeds_4085e7f01277.zip,ZIP figure: actual Copper and five-seed mean prediction for 90/10 expanding
+FS02_PAPER_CU,outputs/figures/five_seed/FS02_PAPER_CU_5seed_r0900_expanding.png,iTransformer_FS02_5Seeds_06e18a6553db.zip,ZIP figure: actual Copper and five-seed mean prediction for 90/10 expanding
+FS03_PAPER_EXO,outputs/figures/five_seed/FS03_PAPER_EXO_5seed_r0900_expanding.png,iTransformer_FS03_5Seeds_d9a0a45ae284.zip,ZIP figure: actual Copper and five-seed mean prediction for 90/10 expanding
+FS04_METALS_CU,outputs/figures/five_seed/FS04_METALS_CU_5seed_r0900_expanding.png,iTransformer_FS04_5Seeds_3a82eab61566.zip,ZIP figure: actual Copper and five-seed mean prediction for 90/10 expanding
+FS05_METALS_EXO,outputs/figures/five_seed/FS05_METALS_EXO_5seed_r0900_expanding.png,iTransformer_FS05_5Seeds_ba9f46661575.zip,ZIP figure: actual Copper and five-seed mean prediction for 90/10 expanding
+FS06_WTI_CU,outputs/figures/five_seed/FS06_WTI_CU_5seed_r0900_expanding.png,iTransformer_FS06_5Seeds_0bdcbf893b7a.zip,ZIP figure: actual Copper and five-seed mean prediction for 90/10 expanding
+FS01-FS05,outputs/figures/five_seed/mean_mae_by_feature_set_fs01_fs05.png,metrics_by_seed_all_fs.csv,MAE mean across paired seeds/configurations on the common FS01-FS05 fingerprint
