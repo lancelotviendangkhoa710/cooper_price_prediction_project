@@ -1,0 +1,3 @@
+﻿benchmark,feature_sets,direct_runs,mean_direct_mae,residual_runs,mean_residual_mae,naive_configs,mean_naive_mae,residual_wins_vs_naive,residual_win_rate_pct,mean_residual_skill_vs_naive_pct,data_sha256
+FS01-FS05 matched fingerprint,5,300,1.473959942,300,0.075501864,60,0.073498386,62/300,20.667,-2.716015,a761a9082de36ad8724597ff1518e24bbf1a61676bd3164676e7f4218d275d83
+FS06 separate fingerprint,1,60,1.225048167,60,0.079050344,12,0.073498386,16/60,26.667,-7.399740,9580ede12d474c8f990556842d551dac176b3c16b2d6a4bffb7dc41dd54bf600

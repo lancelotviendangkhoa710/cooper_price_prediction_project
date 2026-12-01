@@ -1,68 +1,57 @@
-﻿# Mô tả Input, Output và kiến trúc iTransformer
+# Mô tả Input, Output và kiến trúc iTransformer
 
-## 1. Bài toán dự báo
+## 1. Bài toán
 
-Mục tiêu là dự báo giá Copper ở phiên giao dịch kế tiếp. Mỗi mẫu dùng 22 phiên ngay trước phiên cần dự báo:
+Mục tiêu là dự báo giá Copper ở phiên kế tiếp. Mỗi mẫu dùng 22 phiên quá khứ (`t−22 … t−1`):
 
-- X có kích thước (số_mẫu, 22, K).
-- 22 là số phiên quá khứ (lookback); K là số biến đầu vào.
-- y là một giá Copper tại thời điểm kế tiếp.
+- X có kích thước `(số mẫu, 22, K)`; K là số biến đầu vào của feature set.
+- Target là Copper tại thời điểm `t`; horizon bằng 1.
+- Chuỗi được giữ theo thứ tự thời gian; scaler fit trên train trước khi transform validation/test.
 
-Chuỗi được sắp theo thời gian. Tại thời điểm t, code dùng t−22 đến t−1, không đưa Copper(t) vào cửa sổ. Scaler fit trên train trước khi transform validation/test.
+## 2. Feature set
 
-## 2. Input trong từng notebook
-
-| Notebook | Input X | Shape mỗi mẫu | Target |
+| FS | Biến trong X | K | Target |
 |---|---|---:|---|
-| FS01_CU | Copper | 22 × 1 | Copper(t) |
-| FS02_PAPER_CU | Copper, WTI, Gold, Silver | 22 × 4 | Copper(t) |
-| FS03_PAPER_EXO | WTI, Gold, Silver | 22 × 3 | Copper(t) |
-| FS04_METALS_CU | Copper, Aluminium, Tin, Silver, Gold | 22 × 5 | Copper(t) |
-| FS05_METALS_EXO | Aluminium, Tin, Silver, Gold | 22 × 4 | Copper(t) |
-| FS06_WTI_CU | Copper, Aluminium, Tin, WTI | 22 × 4 | Copper(t) |
+| FS01_CU | Copper | 1 | Copper(t) |
+| FS02_PAPER_CU | Copper, WTI, Gold, Silver | 4 | Copper(t) |
+| FS03_PAPER_EXO | WTI, Gold, Silver | 3 | Copper(t) |
+| FS04_METALS_CU | Copper, Aluminium, Tin, Silver, Gold | 5 | Copper(t) |
+| FS05_METALS_EXO | Aluminium, Tin, Silver, Gold | 4 | Copper(t) |
+| FS06_WTI_CU | Copper, Aluminium, Tin, WTI | 4 | Copper(t) |
 
-FS03/FS05 không có Copper trong X; Residual vẫn dùng Copper(t−1) để cộng phần thay đổi dự báo vào mức giá.
+FS03 và FS05 không có Copper trong X. Nhánh Residual vẫn sử dụng Copper quan sát tại `t−1` để dựng lại mức giá dự báo.
 
-## 3. Inverted Embedding
+## 3. Inverted embedding và encoder
 
-Input (batch, 22, K) được hoán đổi thành (batch, K, 22). Mỗi biến thành một token chứa lịch sử 22 phiên; Dense dùng chung chiếu vector 22 chiều thành 48 chiều. Attention trộn thông tin giữa các biến trong cửa sổ lịch sử.
+Input `(batch, 22, K)` được hoán đổi thành `(batch, K, 22)`. Mỗi biến là một token mang lịch sử 22 phiên; Dense dùng chung chiếu vector 22 chiều thành embedding 48 chiều. Attention học tương tác giữa các token/biến.
 
-Với K=1 như FS01, attention chỉ có một token nên không học được quan hệ liên biến.
+Hai encoder giống nhau, mỗi encoder gồm Multi-Head Attention 4 head (key dimension 12), dropout 0,1, residual connection và LayerNormalization; sau đó là Feed-Forward Dense(96, GELU) → Dropout(0,1) → Dense(48), tiếp tục residual và LayerNormalization. Output mỗi encoder có dạng `(batch, K, 48)`. Với FS01, K=1 nên attention không mô hình hóa được quan hệ giữa nhiều biến.
 
-## 4. Hai khối Encoder
+## 4. Prediction head
 
-Mỗi block dùng Multi-Head Attention 4 head, dropout 0,1, residual connection và LayerNormalization; sau đó Feed-Forward Dense(96, GELU) → Dropout(0,1) → Dense(48), thêm residual và LayerNormalization. Output giữ dạng (batch, K, 48).
+Sau encoder thứ hai, tensor được Flatten thành `K × 48`, rồi qua Dense(32, GELU), Dropout(0,1) và Dense(1, linear).
 
-## 5. Prediction head
+| FS | K | Encoder output | Flatten |
+|---|---:|---:|---:|
+| FS01_CU | 1 | 1 × 48 | 48 |
+| FS02_PAPER_CU | 4 | 4 × 48 | 192 |
+| FS03_PAPER_EXO | 3 | 3 × 48 | 144 |
+| FS04_METALS_CU | 5 | 5 × 48 | 240 |
+| FS05_METALS_EXO | 4 | 4 × 48 | 192 |
+| FS06_WTI_CU | 4 | 4 × 48 | 192 |
 
-Sau encoder thứ hai: Flatten(K × 48) → Dense(32, GELU) → Dropout(0,1) → Dense(1, linear).
+## 5. Direct, Residual và Naive
 
-| Feature set | K | Encoder output | Flatten | Tổng tham số |
-|---|---:|---:|---:|---:|
-| FS01_CU | 1 | 1 × 48 | 48 | 40.625 |
-| FS02_PAPER_CU | 4 | 4 × 48 | 192 | 45.233 |
-| FS03_PAPER_EXO | 3 | 3 × 48 | 144 | 43.697 |
-| FS04_METALS_CU | 5 | 5 × 48 | 240 | 46.769 |
-| FS05_METALS_EXO | 4 | 4 × 48 | 192 | 45.233 |
-| FS06_WTI_CU | 4 | 4 × 48 | 192 | 45.233 |
+- **Direct:** mạng dự báo trực tiếp mức Copper(t) sau chuẩn hóa; dự báo được inverse-transform về thang giá ban đầu.
+- **Residual:** mạng dự báo `Δzₜ = zₜ − zₜ₋₁`. Khi suy luận, cộng phần thay đổi dự báo vào Copper quan sát gần nhất để khôi phục mức giá. Đây là model được huấn luyện riêng với Direct.
+- **Naive:** không huấn luyện mạng; lấy giá Copper gần nhất làm dự báo cho phiên tiếp theo, `ŷₜ = yₜ₋₁`.
 
-## 6. Direct, Residual và Naive
+## 6. Huấn luyện và đánh giá
 
-- **Direct:** mạng dự báo trực tiếp Copper(t) sau chuẩn hóa; output được inverse-transform về thang giá gốc.
-- **Residual:** mạng dự báo Δzₜ = zₜ − zₜ₋₁. Khi suy luận, code cộng phần thay đổi dự báo vào giá phiên trước để khôi phục mức giá. Đây là model riêng với Direct.
-- **Naive:** không train mạng; dự báo phiên tiếp theo bằng giá Copper gần nhất, ŷₜ = yₜ₋₁.
+Sáu FS đều có ZIP kết quả 5 seed (41–45), trạng thái complete. Mỗi FS chạy bốn tỷ lệ test (80%, 90%, 92,5%, 95%), ba chiến lược (`expanding`, `rolling_756`, `recency_weighted`) và hai mục tiêu Direct/Residual: 120 lượt neural, cộng 12 baseline Naive.
 
-## 7. Cấu hình train và đánh giá
+Optimizer Adam dùng learning rate cố định 0,0003, clipnorm 1,0; loss MSE, batch 64, tối đa 65 epochs và EarlyStopping patience 9. Bộ metrics gồm MAE, RMSE, MSE, MAPE, R², Directional Accuracy và so sánh Naive. DM-HAC cho sai số L1/L2 và p-value được lưu trong bảng riêng theo cấu hình/seed.
 
-Mỗi FS dùng seeds 41–45, bốn tỷ lệ chia thời gian (80%, 90%, 92,5%, 95%), ba chiến lược (`expanding`, `rolling_756`, `recency_weighted`) và hai mục tiêu: 120 neural fits, 12 baseline Naive. Cấu hình train: Adam, learning rate 0,0003, clipnorm 1,0, MSE, batch size 64, tối đa 65 epochs, EarlyStopping patience 9; shuffle tắt.
+## 7. Kết quả đã lưu
 
-Metric sau inverse-transform gồm MAE, RMSE, MAPE, R², Directional Accuracy và skill so với Naive. MAE/RMSE/MAPE thấp hơn là tốt hơn; skill dương nghĩa là MAE thấp hơn baseline.
-
-Cả sáu FS đã hoàn tất. FS06 dùng fingerprint CSV khác FS01–FS05 nên được phân tích riêng; xem [báo cáo thực nghiệm](BAO_CAO_THUC_NGHIEM_ITRANSFORMER.md). Raw predictions, histories, metrics full-precision và DM của FS06 nằm trong ZIP. Các bảng/hình hiện hành nằm trong `../outputs/tables/five_seed/` và `../outputs/figures/five_seed/`.
-
-## 8. Giới hạn khi diễn giải
-
-- Đánh giá rolling one-step-ahead, không phải dự báo nhiều bước mà không nhận dữ liệu mới.
-- FS03/FS05 không đưa Copper vào X, nhưng Residual cần Copper(t−1) để khôi phục giá.
-- Dữ liệu ngoại sinh căn theo ngày trong CSV; thời điểm công bố thực tế chưa được kiểm tra.
-- FS06 khác fingerprint nên không so sánh trực tiếp với FS01–FS05.
+Mỗi ZIP trong [outputs/archives](../outputs/archives/) chứa metrics theo seed, mean/std, raw predictions, lịch sử huấn luyện, DM-HAC, cấu hình và trạng thái run. Các bảng gộp hiện hành nằm trong [outputs/tables/five_seed](../outputs/tables/five_seed/). FS01–FS05 cùng fingerprint dữ liệu; FS06 có fingerprint khác và được tổng hợp riêng.
