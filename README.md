@@ -72,7 +72,7 @@ git lfs pull
 
 Repo cấu hình Git LFS cho `*.zip`. File pointer không phải nội dung ZIP; cần tải LFS trước khi đọc kết quả. Một ZIP FS06 đã được lịch sử lưu trực tiếp trong Git, được bảo toàn khi chuyển thư mục; xem hồ sơ chuyển đổi.
 
-Với checkout đã có sẵn, kiểm tra `git status` trước khi `git pull --ff-only`. Các thay đổi tổ chức hiện nằm ở nhánh `codex/reorganize-is403-repository`, chưa hợp nhất vào `main`.
+Với checkout đã có sẵn, kiểm tra `git status` trước khi `git pull --ff-only`. Cấu trúc tổ chức đã được tích hợp vào `main`; nhánh `codex/reorganize-is403-repository` lưu thay đổi triển khai.
 
 ### Chọn môi trường và chạy notebook
 

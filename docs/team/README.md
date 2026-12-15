@@ -23,4 +23,4 @@ Mỗi lần chạy lưu notebook/commit nguồn, môi trường, fingerprint CSV
 
 ## Worktree tổ chức repo
 
-Nhánh `codex/reorganize-is403-repository` tách biệt checkout tại ổ D:. Worktree ở `C:\Users\Acer\.codex\worktrees\is403-reorganization\ptdlkd-is403.r11`. Chưa hợp nhất vào `main`. Xem [hồ sơ chuyển đổi](../REORGANIZATION_REPORT.md).
+Nhánh `codex/reorganize-is403-repository` tách biệt checkout tại ổ D:. Worktree ở `C:\Users\Acer\.codex\worktrees\is403-reorganization\ptdlkd-is403.r11`. Đã được tích hợp vào `main` theo yêu cầu của nhóm. Xem [hồ sơ chuyển đổi](../REORGANIZATION_REPORT.md).

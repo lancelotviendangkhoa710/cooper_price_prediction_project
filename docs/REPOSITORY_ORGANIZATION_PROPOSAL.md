@@ -2,7 +2,7 @@
 
 **Ngày khảo sát:** 15/12/2026.
 
-**Trạng thái:** Đã được người dùng duyệt ngày 15/12/2026 và triển khai trên worktree riêng. Chưa hợp nhất vào `main`.
+**Trạng thái:** Đã được người dùng duyệt ngày 15/12/2026 và triển khai trên worktree riêng. Đã được tích hợp vào `main` sau khi người dùng yêu cầu push và merge.
 
 Tài liệu bên dưới giữ thiết kế ban đầu để đối chiếu; xem [hồ sơ triển khai](REORGANIZATION_REPORT.md) và README gốc cho cấu trúc hiện hành.
 

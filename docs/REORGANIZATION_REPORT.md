@@ -1,6 +1,6 @@
 # Hồ sơ tổ chức lại repository
 
-**Ngày:** 15/12/2026. **Trạng thái:** Đã triển khai theo phê duyệt của người dùng trên worktree riêng; được quản lý trên nhánh `codex/reorganize-is403-repository`; chưa hợp nhất vào `main`.
+**Ngày:** 15/12/2026. **Trạng thái:** Đã triển khai theo phê duyệt của người dùng trên worktree riêng; đã push nhánh `codex/reorganize-is403-repository` và tích hợp vào `main` bằng fast-forward (commit tổ chức `817e821`).
 
 ## Worktree và phạm vi
 
