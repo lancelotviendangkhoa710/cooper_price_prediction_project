@@ -1,0 +1,176 @@
+{
+  "script": "01A_EDA_Bo_Sung_Kaggle.ipynb",
+  "scope": "Part A only",
+  "part_b": {
+    "retrained": false,
+    "existing_metrics_directory": "D:\\University\\ptdlkd-is403.r11\\Module1\\outputs\\fs01_fs06_model_metrics",
+    "limitation_note": "Missing ablation combinations are reported as a time constraint; no new training."
+  },
+  "dataset": "D:\\University\\ptdlkd-is403.r11\\data\\raw\\dataset_9_commodities_daily.csv",
+  "dataset_sha256": "9580ede12d474c8f990556842d551dac176b3c16b2d6a4bffb7dc41dd54bf600",
+  "raw_file_sha256": {
+    "Copper": "92aacd5bce298743ac7518fce68c84a83f1d14d3bbeece382abff2d9ef48cfa6",
+    "Aluminium": "0751ce69d8119b0b32a3f44fcc83d5482a770ecbeef055aab38026369a95c47b",
+    "Nickel": "5bb5257b45857ad0a288c1965d4fc0f7be88b71b46c622b48de7a85962765128",
+    "Tin": "725436c9a159067bf1195e7c85aee3727c559afaf123481fd14979c9a520d5e0",
+    "Iron_Ore_62": "358ff3bb23bc8f5a24cca80fd3bb208979e484d782509743365eab4a639f027e",
+    "Silver": "d46c5cbc0c6074c0f83d855e0e9364359d1bee4a18c0a281f834e76cdca0bdf9",
+    "Gold": "8f17432ac41eb6ed7a60e714e0ac00a3c2b35fcc4ad02804cd9e8e299389d043",
+    "WTI": "f485838c09ab351b99fd5d88b665ab7abc7518ad7a73332a2e34a6a67563b87f",
+    "Brent": "1ccb6e32e70dc7a7beb13939115869c113329534d3f7d6fa04e54a377e59dd56"
+  },
+  "all_rows": 2710,
+  "eda_rows": 1951,
+  "eda_first_date": "2016-01-13",
+  "eda_last_date": "2023-12-06",
+  "eda_cutoff_asserted": true,
+  "return_variants": {
+    "all_observed": {
+      "Copper": 1950,
+      "Aluminium": 1950,
+      "Tin": 1950,
+      "WTI": 1950,
+      "Gold": 1950,
+      "Silver": 1950
+    },
+    "exclude_raw_series_gap": {
+      "Copper": 1923,
+      "Aluminium": 1861,
+      "Tin": 1861,
+      "WTI": 1935,
+      "Gold": 1456,
+      "Silver": 1360
+    },
+    "exclude_any_calendar_gap": {
+      "Copper": 1547,
+      "Aluminium": 1499,
+      "Tin": 1499,
+      "WTI": 1543,
+      "Gold": 1291,
+      "Silver": 1243
+    }
+  },
+  "rolling_window": 252,
+  "max_granger_and_vif_lag": 22,
+  "granger": "AIC lag selection; HC3 Wald; BH-FDR; predictive association only",
+  "market_close_audit": "omitted_by_user",
+  "split_plot_note": "Full data shown descriptively; post-cutoff data are not used in EDA tests.",
+  "versions": {
+    "python": "3.14.6",
+    "numpy": "2.5.0",
+    "pandas": "3.0.3",
+    "scipy": "1.18.0",
+    "statsmodels": "0.15.0",
+    "matplotlib": "3.11.0"
+  },
+  "artifacts": {
+    "01_raw_series_quality.csv": {
+      "sha256": "e6b1bc53d37e2efab3dc5219c4170b161ca02f158994ba601c419b95559657fe",
+      "bytes": 1379
+    },
+    "02_raw_gap_intervals.csv": {
+      "sha256": "969ebb5e5edc887232129922167fe9065c2a96e0c21fd0db3507f2922217b65d",
+      "bytes": 226274
+    },
+    "03_raw_missing_weekday_attribution.csv": {
+      "sha256": "e921ed6a393e159ce604f8d2d2798c05b8727abd9d86e06a690510c15300eff9",
+      "bytes": 150993
+    },
+    "04_merged_panel_missing_dates.csv": {
+      "sha256": "2c49c6f19f3d63c7ccc85b936fef7283e516377579226f42d8ff3346ff10e790",
+      "bytes": 11768
+    },
+    "05_return_gap_flags.csv": {
+      "sha256": "0182c21c590c383bbbf3d99d3e94a48bc7b398c7d9f15afc6c63f41f2f0af55b",
+      "bytes": 517886
+    },
+    "06_return_variant_counts.csv": {
+      "sha256": "b746d2b610db8b7d50f8119fdcfd46509a8fc4a64b3a5848295a1add7efc6954",
+      "bytes": 1225
+    },
+    "07_spearman_same_day.csv": {
+      "sha256": "8b8181f5713fc633dc31b7eb7e144e7c0e5ca363d377922f2d78fad1be9c15a5",
+      "bytes": 4924
+    },
+    "08_spearman_rolling_252.csv": {
+      "sha256": "68c353623d569da0d0d490bff60d0816e0c6d3c54efc2c6c336fdc971999fb65",
+      "bytes": 4170055
+    },
+    "09_granger_bidirectional_aic_hc3_bh.csv": {
+      "sha256": "2ce430fb8611755f932fbf997931a5772cf8453ae54592dc748289ed9229e3ec",
+      "bytes": 17363
+    },
+    "10_engle_granger.csv": {
+      "sha256": "286c037bf6c45b736b1ac35342615a1be03cd415421df7545fbda6c7d0840514",
+      "bytes": 492
+    },
+    "11_johansen.csv": {
+      "sha256": "738479d7cec2f910203ef4fc608710f4335beb9a1aeea1ccab73a858460cd55b",
+      "bytes": 622
+    },
+    "12_vif_lagged_returns.csv": {
+      "sha256": "2127af5a1e40c31b400a63022810056199870448725b9d5925d2e47db039f089",
+      "bytes": 163085
+    },
+    "13_vif_summary.csv": {
+      "sha256": "15ee706c19aeb69be4ffa10ad7651bd4b6872c88e45f761c0a12e3241a5eb244",
+      "bytes": 7004
+    },
+    "14_split_summary.csv": {
+      "sha256": "637d7be4c8ef9fa924351979fe166cd41acf7f994f58594dec233ecac5141ca3",
+      "bytes": 192
+    },
+    "15_gap_sensitivity_summary.csv": {
+      "sha256": "414d5d2765f8055d7b63ad76ab59429c6b7f8ad67dc1cae84b39dada67df4fdb",
+      "bytes": 16666
+    },
+    "P01_raw_gap_timeline.png": {
+      "sha256": "995303089ec5b151e7930aac839a594da2fd44062be95e3248c1b83709de14c7",
+      "bytes": 59914
+    },
+    "P02_spearman_same_day.png": {
+      "sha256": "3495b5ae46441d50c95c81e0149dbf296d5b64cbe80ca4509b9f0386bb383ffd",
+      "bytes": 208136
+    },
+    "P03_rolling_252_copper.png": {
+      "sha256": "988c08681ac72d6e1aa740690eb62eb52003b90e03b95e9a29838f637b642564",
+      "bytes": 345523
+    },
+    "P04_granger_fdr.png": {
+      "sha256": "dd13e6b7ae4c39a3a624a1bec1ea64f3dbb34c6baa583992c26c741f81b5a933",
+      "bytes": 53852
+    },
+    "P05_vif_summary.png": {
+      "sha256": "3f05b1d78f6bae4f92c98645fe715afa71a29f4bfacb1677cd061ef0dcffc1d3",
+      "bytes": 81982
+    },
+    "P06_feature_sets_train_validation_test_overview.png": {
+      "sha256": "0bf21e82a6cad99764e88e335163e8f31cab45a7975b7073253dcb78e2ea60f7",
+      "bytes": 696974
+    },
+    "P07_FS01_CU_train_validation_test.png": {
+      "sha256": "11c9bbb4dc9b972924999a53280af2a5341c201934c021d4e9c3b94523c0f865",
+      "bytes": 140143
+    },
+    "P08_FS02_PAPER_CU_train_validation_test.png": {
+      "sha256": "f73f43940b58acfc7faa1431d0a45cbde9d8938a1636ea2f41992fe4f4369d1d",
+      "bytes": 224344
+    },
+    "P09_FS03_PAPER_EXO_train_validation_test.png": {
+      "sha256": "39114af17e872ac4e9de18b512e99ac4a2ac7f4fed1f9d56a77e6347aa8fa449",
+      "bytes": 183645
+    },
+    "P10_FS04_METALS_CU_train_validation_test.png": {
+      "sha256": "b75cd388c537bb778e4cf7782557e0ace94abb535eb14ca506a2a1c6305b3135",
+      "bytes": 248873
+    },
+    "P11_FS05_METALS_EXO_train_validation_test.png": {
+      "sha256": "81cc31dbb7a21e53d463c83b4433ac5f10c04b23402832a9ce71b3542ea3b882",
+      "bytes": 210688
+    },
+    "P12_FS06_WTI_CU_train_validation_test.png": {
+      "sha256": "555beb458c390695acf138c711c4fca67bc345b8ec21744deab88cff7128078e",
+      "bytes": 335672
+    }
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "model": "gru_direct",
+  "target_mode": "direct",
+  "feature_set": "FS01_CU",
+  "features": [
+    "Copper"
+  ],
+  "ratio": 0.9,
+  "scheme": "recency_weighted",
+  "seed": 42,
+  "epochs_run": 15
+}

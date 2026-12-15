@@ -1,0 +1,4 @@
+part,start_index,end_index_exclusive,n,first_date,last_date
+train,0,2195,2195,2016-01-13,2024-11-12
+validation,2195,2439,244,2024-11-13,2025-10-28
+test,2439,2710,271,2025-10-29,2026-11-13

@@ -1,0 +1,19 @@
+{
+  "model": "gru_direct",
+  "target_mode": "direct",
+  "feature_set": "FS06_WTI_CU",
+  "features": [
+    "Copper",
+    "Aluminium",
+    "Tin",
+    "WTI"
+  ],
+  "ratio": 0.9859778597785978,
+  "scheme": "expanding",
+  "seed": 42,
+  "epochs_run": 9,
+  "protocol": "walk_forward",
+  "fold_number": 9,
+  "fold_start": 2672,
+  "fold_end": 2710
+}

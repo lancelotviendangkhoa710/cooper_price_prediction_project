@@ -1,0 +1,12 @@
+{
+  "model": "ridge_residual",
+  "target_mode": "residual",
+  "feature_set": "FS01_CU",
+  "features": [
+    "Copper"
+  ],
+  "ratio": 0.8,
+  "scheme": "expanding",
+  "seed": 42,
+  "alpha": 1.0
+}

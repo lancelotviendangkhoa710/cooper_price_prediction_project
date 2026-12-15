@@ -1,0 +1,15 @@
+{
+  "model": "lstm_direct",
+  "target_mode": "direct",
+  "feature_set": "FS05_METALS_EXO",
+  "features": [
+    "Aluminium",
+    "Tin",
+    "Silver",
+    "Gold"
+  ],
+  "ratio": 0.925,
+  "scheme": "expanding",
+  "seed": 42,
+  "epochs_run": 13
+}

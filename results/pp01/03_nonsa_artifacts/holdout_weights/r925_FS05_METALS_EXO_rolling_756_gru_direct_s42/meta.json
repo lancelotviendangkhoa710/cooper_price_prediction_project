@@ -1,0 +1,15 @@
+{
+  "model": "gru_direct",
+  "target_mode": "direct",
+  "feature_set": "FS05_METALS_EXO",
+  "features": [
+    "Aluminium",
+    "Tin",
+    "Silver",
+    "Gold"
+  ],
+  "ratio": 0.925,
+  "scheme": "rolling_756",
+  "seed": 42,
+  "epochs_run": 13
+}

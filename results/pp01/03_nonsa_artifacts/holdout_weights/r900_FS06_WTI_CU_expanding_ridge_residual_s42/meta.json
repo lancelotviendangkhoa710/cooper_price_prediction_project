@@ -1,0 +1,15 @@
+{
+  "model": "ridge_residual",
+  "target_mode": "residual",
+  "feature_set": "FS06_WTI_CU",
+  "features": [
+    "Copper",
+    "Aluminium",
+    "Tin",
+    "WTI"
+  ],
+  "ratio": 0.9,
+  "scheme": "expanding",
+  "seed": 42,
+  "alpha": 1.0
+}

@@ -1,0 +1,14 @@
+{
+  "model": "gru_direct",
+  "target_mode": "direct",
+  "feature_set": "FS03_PAPER_EXO",
+  "features": [
+    "WTI",
+    "Gold",
+    "Silver"
+  ],
+  "ratio": 0.925,
+  "scheme": "rolling_756",
+  "seed": 42,
+  "epochs_run": 13
+}

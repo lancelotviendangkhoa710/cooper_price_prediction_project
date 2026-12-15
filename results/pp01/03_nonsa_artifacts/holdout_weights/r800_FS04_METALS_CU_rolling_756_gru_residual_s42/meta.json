@@ -1,0 +1,16 @@
+{
+  "model": "gru_residual",
+  "target_mode": "residual",
+  "feature_set": "FS04_METALS_CU",
+  "features": [
+    "Copper",
+    "Aluminium",
+    "Tin",
+    "Silver",
+    "Gold"
+  ],
+  "ratio": 0.8,
+  "scheme": "rolling_756",
+  "seed": 42,
+  "epochs_run": 10
+}

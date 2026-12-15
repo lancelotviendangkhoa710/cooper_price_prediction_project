@@ -1,0 +1,15 @@
+{
+  "model": "lstm_residual",
+  "target_mode": "residual",
+  "feature_set": "FS02_PAPER_CU",
+  "features": [
+    "Copper",
+    "WTI",
+    "Gold",
+    "Silver"
+  ],
+  "ratio": 0.8,
+  "scheme": "expanding",
+  "seed": 42,
+  "epochs_run": 21
+}

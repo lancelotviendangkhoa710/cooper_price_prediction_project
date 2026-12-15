@@ -1,0 +1,74 @@
+{
+  "notebook": "03_Train_NonSA_Baselines_va_WalkForward.ipynb",
+  "dataset_sha256": "9580ede12d474c8f990556842d551dac176b3c16b2d6a4bffb7dc41dd54bf600",
+  "lookback": 22,
+  "horizon": 1,
+  "ratios": [
+    0.8,
+    0.9,
+    0.925,
+    0.95
+  ],
+  "schemes": [
+    "expanding",
+    "rolling_756",
+    "recency_weighted"
+  ],
+  "feature_sets": {
+    "FS01_CU": [
+      "Copper"
+    ],
+    "FS02_PAPER_CU": [
+      "Copper",
+      "WTI",
+      "Gold",
+      "Silver"
+    ],
+    "FS03_PAPER_EXO": [
+      "WTI",
+      "Gold",
+      "Silver"
+    ],
+    "FS04_METALS_CU": [
+      "Copper",
+      "Aluminium",
+      "Tin",
+      "Silver",
+      "Gold"
+    ],
+    "FS05_METALS_EXO": [
+      "Aluminium",
+      "Tin",
+      "Silver",
+      "Gold"
+    ],
+    "FS06_WTI_CU": [
+      "Copper",
+      "Aluminium",
+      "Tin",
+      "WTI"
+    ]
+  },
+  "models": [
+    "lstm_direct",
+    "gru_direct",
+    "lstm_residual",
+    "gru_residual",
+    "ridge_residual"
+  ],
+  "epochs_holdout": 65,
+  "wf_enabled": true,
+  "wf_feature_sets": [
+    "FS06_WTI_CU"
+  ],
+  "wf_seeds": [
+    41,
+    42,
+    43,
+    44,
+    45
+  ],
+  "wf_step": 63,
+  "wf_weights_dir": "walkforward_weights",
+  "wf_artifacts_expected": 189
+}

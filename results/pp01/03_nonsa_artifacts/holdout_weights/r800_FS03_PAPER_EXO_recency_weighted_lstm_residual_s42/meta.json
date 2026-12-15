@@ -1,0 +1,14 @@
+{
+  "model": "lstm_residual",
+  "target_mode": "residual",
+  "feature_set": "FS03_PAPER_EXO",
+  "features": [
+    "WTI",
+    "Gold",
+    "Silver"
+  ],
+  "ratio": 0.8,
+  "scheme": "recency_weighted",
+  "seed": 42,
+  "epochs_run": 10
+}

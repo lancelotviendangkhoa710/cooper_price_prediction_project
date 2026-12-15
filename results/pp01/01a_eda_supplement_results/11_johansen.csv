@@ -1,0 +1,4 @@
+system,rank_null,var_lag_aic,k_ar_diff,det_order,trace_stat,trace_crit_90,trace_crit_95,trace_crit_99,trace_reject_5pct,max_eigen_stat,max_eigen_crit_90,max_eigen_crit_95,max_eigen_crit_99,max_eigen_reject_5pct
+log_Copper|log_Aluminium|log_Tin,0,4,3,0,28.83372822367369,27.0669,29.7961,35.4628,False,18.783735421822833,18.8928,21.1314,25.865,False
+log_Copper|log_Aluminium|log_Tin,1,4,3,0,10.049992801850854,13.4294,15.4943,19.9349,False,6.2392464690926905,12.2971,14.2639,18.52,False
+log_Copper|log_Aluminium|log_Tin,2,4,3,0,3.8107463327581628,2.7055,3.8415,6.6349,False,3.8107463327581628,2.7055,3.8415,6.6349,False

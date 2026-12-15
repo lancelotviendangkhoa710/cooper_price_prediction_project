@@ -1,0 +1,15 @@
+{
+  "model": "lstm_residual",
+  "target_mode": "residual",
+  "feature_set": "FS06_WTI_CU",
+  "features": [
+    "Copper",
+    "Aluminium",
+    "Tin",
+    "WTI"
+  ],
+  "ratio": 0.925,
+  "scheme": "recency_weighted",
+  "seed": 42,
+  "epochs_run": 19
+}

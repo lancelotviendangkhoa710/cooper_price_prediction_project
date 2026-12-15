@@ -1,0 +1,14 @@
+{
+  "model": "gru_residual",
+  "target_mode": "residual",
+  "feature_set": "FS03_PAPER_EXO",
+  "features": [
+    "WTI",
+    "Gold",
+    "Silver"
+  ],
+  "ratio": 0.95,
+  "scheme": "expanding",
+  "seed": 42,
+  "epochs_run": 24
+}

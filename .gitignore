@@ -1,2 +1,13 @@
 Task.md
 note.md
+docs/presentation/ON_TAP_BAO_VE_IS403.md
+# Python / notebooks
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+.venv/
+venv/
+
+# Local tool caches
+.playwright-mcp/
+.pytest_cache/

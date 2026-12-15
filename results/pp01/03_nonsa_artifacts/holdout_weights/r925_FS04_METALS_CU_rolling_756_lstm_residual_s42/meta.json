@@ -1,0 +1,16 @@
+{
+  "model": "lstm_residual",
+  "target_mode": "residual",
+  "feature_set": "FS04_METALS_CU",
+  "features": [
+    "Copper",
+    "Aluminium",
+    "Tin",
+    "Silver",
+    "Gold"
+  ],
+  "ratio": 0.925,
+  "scheme": "rolling_756",
+  "seed": 42,
+  "epochs_run": 59
+}

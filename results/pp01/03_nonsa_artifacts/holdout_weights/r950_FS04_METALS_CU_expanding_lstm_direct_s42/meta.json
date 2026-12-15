@@ -1,0 +1,16 @@
+{
+  "model": "lstm_direct",
+  "target_mode": "direct",
+  "feature_set": "FS04_METALS_CU",
+  "features": [
+    "Copper",
+    "Aluminium",
+    "Tin",
+    "Silver",
+    "Gold"
+  ],
+  "ratio": 0.95,
+  "scheme": "expanding",
+  "seed": 42,
+  "epochs_run": 31
+}

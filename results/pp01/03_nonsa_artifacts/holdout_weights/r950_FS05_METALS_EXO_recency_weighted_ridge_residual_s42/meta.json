@@ -1,0 +1,15 @@
+{
+  "model": "ridge_residual",
+  "target_mode": "residual",
+  "feature_set": "FS05_METALS_EXO",
+  "features": [
+    "Aluminium",
+    "Tin",
+    "Silver",
+    "Gold"
+  ],
+  "ratio": 0.95,
+  "scheme": "recency_weighted",
+  "seed": 42,
+  "alpha": 1.0
+}

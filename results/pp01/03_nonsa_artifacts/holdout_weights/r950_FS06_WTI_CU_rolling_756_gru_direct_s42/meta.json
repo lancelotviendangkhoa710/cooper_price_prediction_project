@@ -1,0 +1,15 @@
+{
+  "model": "gru_direct",
+  "target_mode": "direct",
+  "feature_set": "FS06_WTI_CU",
+  "features": [
+    "Copper",
+    "Aluminium",
+    "Tin",
+    "WTI"
+  ],
+  "ratio": 0.95,
+  "scheme": "rolling_756",
+  "seed": 42,
+  "epochs_run": 14
+}

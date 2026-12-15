@@ -1,0 +1,19 @@
+{
+  "model": "ridge_residual",
+  "target_mode": "residual",
+  "feature_set": "FS06_WTI_CU",
+  "features": [
+    "Copper",
+    "Aluminium",
+    "Tin",
+    "WTI"
+  ],
+  "ratio": 0.8697416974169742,
+  "scheme": "expanding",
+  "seed": 41,
+  "alpha": 1.0,
+  "protocol": "walk_forward",
+  "fold_number": 4,
+  "fold_start": 2357,
+  "fold_end": 2420
+}

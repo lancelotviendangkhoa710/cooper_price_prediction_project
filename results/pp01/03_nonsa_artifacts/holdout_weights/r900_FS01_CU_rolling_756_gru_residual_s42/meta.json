@@ -1,0 +1,12 @@
+{
+  "model": "gru_residual",
+  "target_mode": "residual",
+  "feature_set": "FS01_CU",
+  "features": [
+    "Copper"
+  ],
+  "ratio": 0.9,
+  "scheme": "rolling_756",
+  "seed": 42,
+  "epochs_run": 41
+}

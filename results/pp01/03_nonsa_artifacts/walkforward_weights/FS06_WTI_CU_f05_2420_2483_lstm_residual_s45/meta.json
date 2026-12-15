@@ -1,0 +1,19 @@
+{
+  "model": "lstm_residual",
+  "target_mode": "residual",
+  "feature_set": "FS06_WTI_CU",
+  "features": [
+    "Copper",
+    "Aluminium",
+    "Tin",
+    "WTI"
+  ],
+  "ratio": 0.8929889298892989,
+  "scheme": "expanding",
+  "seed": 45,
+  "epochs_run": 27,
+  "protocol": "walk_forward",
+  "fold_number": 5,
+  "fold_start": 2420,
+  "fold_end": 2483
+}

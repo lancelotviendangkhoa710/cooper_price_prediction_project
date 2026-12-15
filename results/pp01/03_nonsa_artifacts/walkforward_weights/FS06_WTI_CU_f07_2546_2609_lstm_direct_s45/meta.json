@@ -1,0 +1,19 @@
+{
+  "model": "lstm_direct",
+  "target_mode": "direct",
+  "feature_set": "FS06_WTI_CU",
+  "features": [
+    "Copper",
+    "Aluminium",
+    "Tin",
+    "WTI"
+  ],
+  "ratio": 0.9394833948339484,
+  "scheme": "expanding",
+  "seed": 45,
+  "epochs_run": 36,
+  "protocol": "walk_forward",
+  "fold_number": 7,
+  "fold_start": 2546,
+  "fold_end": 2609
+}
