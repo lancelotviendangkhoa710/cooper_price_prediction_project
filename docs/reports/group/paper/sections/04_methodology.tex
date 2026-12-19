@@ -1,0 +1,113 @@
+\section{Phương pháp nghiên cứu}\label{sec:method}
+
+Trên cùng bộ dữ liệu, sáu bộ đặc trưng (FS01--FS06) và giao thức chống rò rỉ tách tập tại Mục~\ref{sec:data}, năm hướng tiếp cận được triển khai độc lập rồi chuẩn hóa đầu ra về định dạng dự báo từng ngày để so sánh công bằng. Mỗi phương pháp dưới đây được trình bày theo ba trục thống nhất: đặc điểm lý thuyết chính, kiến trúc mô hình đã xây dựng và toàn bộ thông số cài đặt theo đúng mã nguồn thực nghiệm. Bảng~\ref{tab:methods_summary} tổng hợp kiến trúc, tham số huấn luyện và phạm vi chạy của cả năm phương pháp.
+
+\begin{table}[htbp]
+\centering
+\caption{Tổng hợp kiến trúc, thông số cài đặt và phạm vi thực nghiệm của năm phương pháp (khớp đúng mã nguồn đã chạy).}
+\label{tab:methods_summary}
+\scriptsize
+\setlength{\tabcolsep}{2.5pt}
+\begin{tabularx}{\textwidth}{@{}l p{1.65cm} X p{2.45cm}@{}}
+\toprule
+\textbf{Mã} & \textbf{Phương pháp} & \textbf{Kiến trúc \& thông số cài đặt chính} & \textbf{Giao thức / Seed} \\
+\midrule
+PP1 & SA-LSTM \& Nền & Paper SA-LSTM: LSTM(39) $\to$ Drop(0.2) $\to$ LSTM(111) $\to$ Drop(0.2) $\to$ D(32) $\to$ 1, Adam $5{\times}10^{-5}$, 100 ep (pat. 9), batch 64, MSE. Non-SA LSTM/GRU: 64 $\to$ 32 $\to$ 16 $\to$ 1, Drop 0.2, Adam $10^{-3}$, 65 ep (pat. 9), WF 45 ep (pat. 7). Ridge: $\lambda=1.0$. & Direct \& Res.; holdout 1 seed (42), WF-63 5 seed (FS06) \\
+\addlinespace[2.5pt]
+PP2 & TPE-LSTM vs SA & LSTM($u_1$) $\to$ Drop(0.2) $\to$ LSTM($u_2$) $\to$ Drop(0.2) $\to$ D(32) $\to$ 1; tối ưu $u_1 \in [16,96]$, $u_2 \in [24,160]$, $\text{lr} \in [10^{-5}, 3{\times}10^{-3}]$ (log); 16 trial $\times$ 15 ep (pat. 4) trên 80/20; huấn luyện cuối 100 ep (pat. 9), batch 64, MSE, \texttt{shuffle=False}. & Direct \& Res.; SA và TPE đều 5 seed (41--45), 6 bối cảnh \\
+\addlinespace[2.5pt]
+PP3 & iTransformer & Đảo trục $(22,K) \to (K,22)$; Embed 48; 2 Encoder (4 head, $d_k=12$, FFN 96 GELU, Drop 0.1, LayerNorm); Flatten $\to$ 32 $\to$ 1; Adam $3{\times}10^{-4}$ (\texttt{clipnorm} 1.0), batch 64, 65 ep (pat. 9), MSE. & Direct \& Res.; 5 seed, 12 bối cảnh (720 lượt / 6 FS) \\
+\addlinespace[2.5pt]
+PP4 & WF LSTM & LSTM(39) $\to$ LSTM(111) $\to$ D(32) $\to$ Drop(0.2) $\to$ 1, Adam $5{\times}10^{-5}$, batch 64, MSE; chọn $W^*=756$, $S^*=40$, \texttt{cold\_start}; static 100 ep, refit \texttt{cold\_start} 35 ep (thử \texttt{warm} 10 ep). & Residual 5 seed WF (80/20, 90/10); Direct 1 seed (riêng FS02 90/10 5 seed) \\
+\addlinespace[2.5pt]
+PP5 & Hybrid ARIMA--GRU & \texttt{auto\_arima} (ADF, \texttt{seasonal=False}, AIC) trên Copper $\hat{L}_t$ + GRU 64 $\to$ 32 $\to$ 16 $\to$ 1 (Drop 0.2, Adam $10^{-3}$, batch 64, MSE) học phần dư $e_t$: holdout 65 ep (pat. 9), WF-63 45 ep (pat. 7). & Hybrid \& GRU Dir.; 5 seed holdout (6 BC) + WF-63 (9 gập) \\
+\bottomrule
+\end{tabularx}
+\vspace{2pt}\par\noindent\parbox{\textwidth}{\scriptsize Ep: số epoch tối đa; pat.: EarlyStopping patience theo \texttt{val\_loss} (\texttt{restore\_best\_weights=True}, riêng PP4 WF theo loss huấn luyện); Drop: Dropout; Res.: Residual; Dir.: Direct; BC: bối cảnh; $L=22$, $H=1$, validation 10\% cho mọi nhánh holdout.}
+\end{table}
+
+\subsection{PP1: SA-LSTM và các mô hình nền (LSTM, GRU, Ridge)}\label{sec:pp1}
+\textit{Đặc điểm lý thuyết.} Mạng LSTM~\cite{hochreiter1997lstm} khắc phục triệt tiêu đạo hàm trên chuỗi dài nhờ trạng thái ô nhớ $c_t$ được điều tiết bởi ba cổng quên ($f_t$), đầu vào ($i_t$) và đầu ra ($o_t$) theo hệ~(\ref{eq:lstm_f})--(\ref{eq:lstm_h}):
+\begin{align}
+f_t &= \sigma(W_f [h_{t-1}, x_t] + b_f), \label{eq:lstm_f} \\
+i_t &= \sigma(W_i [h_{t-1}, x_t] + b_i), \label{eq:lstm_i} \\
+\tilde{c}_t &= \tanh(W_c [h_{t-1}, x_t] + b_c), \label{eq:lstm_ct} \\
+c_t &= f_t \odot c_{t-1} + i_t \odot \tilde{c}_t, \label{eq:lstm_c} \\
+o_t &= \sigma(W_o [h_{t-1}, x_t] + b_o), \quad h_t = o_t \odot \tanh(c_t), \label{eq:lstm_h}
+\end{align}
+trong đó $\sigma(\cdot)$ là hàm sigmoid và $\odot$ là tích Hadamard. Mạng GRU~\cite{cho2014gru} hợp nhất trạng thái ẩn và rút gọn còn hai cổng cập nhật ($z_t$) và đặt lại ($r_t$) theo hệ~(\ref{eq:gru_z})--(\ref{eq:gru_h}), giúp giảm khoảng 24\% số tham số so với LSTM cùng chiều ẩn và hội tụ nhanh hơn trên chuỗi cỡ vừa:
+\begin{align}
+z_t &= \sigma(W_z [h_{t-1}, x_t] + b_z), \label{eq:gru_z} \\
+r_t &= \sigma(W_r [h_{t-1}, x_t] + b_r), \label{eq:gru_r} \\
+\tilde{h}_t &= \tanh(W_h [r_t \odot h_{t-1}, x_t] + b_h), \label{eq:gru_ht} \\
+h_t &= (1 - z_t) \odot h_{t-1} + z_t \odot \tilde{h}_t. \label{eq:gru_h}
+\end{align}
+Song song với các mạng phi tuyến, hồi quy tuyến tính có điều chuẩn $L_2$ (\textbf{Ridge Residual}) tại~(\ref{eq:ridge}) đóng vai trò mốc chuẩn tuyến tính để kiểm định liệu biểu diễn phi tuyến có tạo lợi thế trên phần dư $\Delta y_t$:
+\begin{equation}
+\hat{\beta} = \arg\min_{\beta} \sum_{t=1}^{N_{\text{tr}}} \left(\Delta y_t - \beta^\top x_t^{\text{flat}}\right)^2 + \lambda \|\beta\|_2^2, \label{eq:ridge}
+\end{equation}
+với $x_t^{\text{flat}} = \operatorname{vec}(X_{t-22:t-1}) \in \mathbb{R}^{22K}$.
+
+\textit{Kiến trúc và thông số cài đặt.} Phạm vi chính thức của PP1 gồm chín mô hình (không gồm biến thể CNN):
+\begin{itemize}
+    \item \textit{Nhánh SA (Direct):} Tái hiện Paper SA-LSTM~\cite{chen2023copper} gồm LSTM(39) $\to$ Dropout(0.20) $\to$ LSTM(111) $\to$ Dropout(0.20) $\to$ Dense(32, ReLU) $\to$ Dense(1, Linear) (77\,369--77\,681 tham số tùy $K$), huấn luyện bằng Adam ($\text{lr}=5 \times 10^{-5}$), loss MSE, batch 64, tối đa 100 epoch, EarlyStopping patience 9 theo \texttt{val\_loss} (10\% validation); đối chứng với Reoptimized SA-LSTM (tìm lại bằng SA trong 15 epoch/lượt, patience 4 trên cùng không gian siêu tham số của PP2), Baseline LSTM và SimpleRNN.
+    \item \textit{Nhánh Non-SA:} Hai mạng $\text{LSTM}(64) \to \text{Dropout}(0.20) \to \text{LSTM}(32) \to \text{Dropout}(0.20) \to \text{Dense}(16) \to \text{Dense}(1)$ ($\approx 29.9\text{k}$--$30.9\text{k}$ tham số) và GRU tương ứng ($\approx 22.8\text{k}$--$23.6\text{k}$ tham số) trên cả Direct và Residual; tối ưu bằng Adam ($\text{lr}=10^{-3}$), loss MSE, batch 64, holdout tối đa 65 epoch (patience 9), walk-forward 63 phiên tối đa 45 epoch (patience 7). Ridge Residual đặt cố định $\lambda = 1.0$ (23--111 hệ số tùy $K$).
+\end{itemize}
+Nhánh Non-SA chạy đủ ma trận 360 lượt holdout (seed 42) và walk-forward 63 phiên (5 seed trên FS06 ở 80/20).
+
+\subsection{PP2: Tối ưu siêu tham số TPE-LSTM đối chứng SA-LSTM}\label{sec:pp2}
+\textit{Đặc điểm lý thuyết.} Simulated Annealing (SA)~\cite{kirkpatrick1983sa} tìm kiếm cục bộ bằng cách nhiễu một chiều siêu tham số từ trạng thái $\theta$ sang lân cận $\theta'$ và chấp nhận bước kém hơn theo xác suất Metropolis tại~(\ref{eq:sa_metro}):
+\begin{equation}
+P(\text{chấp nhận } \theta') = \min\!\left(1, \exp\!\left(-\frac{J(\theta') - J(\theta)}{T_k}\right)\right), \label{eq:sa_metro}
+\end{equation}
+với nhiệt độ $T_k$ hạ dần để cân bằng khám phá và khai thác. Ngược lại, Tree-structured Parzen Estimator (TPE)~\cite{bergstra2011tpe} là tối ưu Bayes phi tham số tách lịch sử đánh giá thành hai mật độ điều kiện quanh ngưỡng phân vị $y^*$ của hàm mục tiêu validation $J(\theta)$ theo~(\ref{eq:tpe}):
+\begin{equation}
+p(\theta \mid y) = \begin{cases}
+\ell(\theta), & y < y^*, \\
+g(\theta), & y \ge y^*,
+\end{cases}
+\quad
+\theta_{\text{next}} = \arg\max_{\theta} \frac{\ell(\theta)}{g(\theta)}, \label{eq:tpe}
+\end{equation}
+tương đương cực đại hóa Expected Improvement (EI) để dồn ngân sách vào vùng hứa hẹn.
+
+\textit{Kiến trúc và thông số cài đặt.} Cả hai phương pháp dùng chung khung mạng hai tầng LSTM($u_1$) $\to$ Dropout(0.20) $\to$ LSTM($u_2$) $\to$ Dropout(0.20) $\to$ Dense(32, ReLU) $\to$ Dense(1, Linear) với không gian tìm kiếm $u_1 \in [16, 96]$, $u_2 \in [24, 160]$, $\text{lr} \in [10^{-5}, 3 \times 10^{-3}]$ và cùng \textbf{16 lượt thử} (15 epoch/lượt, EarlyStopping patience 4) cho từng FS, mục tiêu (Direct/Residual) và seed $\{41..45\}$. Tìm kiếm chỉ chạy trên mốc 80/20 Expanding theo MSE của 10\% validation cuối đoạn trước test, xuất phát từ cấu hình đặt trước $(39, 111, 5\times 10^{-5})$. Trong triển khai SA, lịch nhiệt gốc $T_k = \max(0.05, 0.88^k)$ được nhân theo thang loss thành nhiệt độ hiệu dụng $T_k^{\text{eff}} = \max\!\bigl(10^{-8},\, T_k \cdot \max(J(\theta'), J(\theta), 10^{-5})\bigr)$ khi tính xác suất chấp nhận~(\ref{eq:sa_metro}) (lượt $k=0$ dùng $J(\theta')$). Với TPE, bộ tối ưu dùng Optuna \texttt{TPESampler} (gieo theo seed, \texttt{multivariate=False}, \texttt{n\_startup\_trials=5}), không áp dụng pruning (\texttt{NopPruner}) và lấy mẫu \texttt{learning\_rate} theo thang log (\texttt{log=True}); cụ thể lượt 1 chạy cấu hình đặt trước (\texttt{enqueue\_trial}), các lượt 2--5 lấy mẫu ngẫu nhiên, và từ lượt 6 trở đi dùng TPE. Cùng số lượt thử không đồng nghĩa cùng chi phí tính toán nên thời gian tìm kiếm được đo riêng (Mục~\ref{sec:res_tpe}). Cấu hình tốt nhất sau khi khóa (8\,353--148\,081 tham số ở SA và 15\,445--208\,449 ở TPE) được huấn luyện lại bằng Adam, loss MSE, batch 64, \texttt{shuffle=False}, tối đa 100 epoch (patience 9, khôi phục trọng số tốt nhất) trên đủ 6 bối cảnh holdout (180 lượt/phương pháp/mục tiêu).
+
+\subsection{PP3: Kiến trúc Transformer đảo trục (iTransformer)}\label{sec:pp3}
+\textit{Đặc điểm lý thuyết.} Transformer chuẩn trên chuỗi thời gian gộp mọi biến tại cùng một thời điểm thành một token, dễ làm mờ tương quan liên biến và tăng chi phí theo độ dài chuỗi. iTransformer~\cite{liu2024itransformer} đảo trục đầu vào $X \in \mathbb{R}^{L \times K}$ thành $X^\top \in \mathbb{R}^{K \times L}$ ($L = 22$) để lịch sử 22 phiên của mỗi hàng hóa trở thành một token độc lập:
+\begin{equation}
+H^{(0)} = X^\top W_{\text{emb}} + b_{\text{emb}} \in \mathbb{R}^{K \times d}, \qquad d = 48. \label{eq:it_emb}
+\end{equation}
+Cơ chế Multi-Head Self-Attention tính trọng số tương tác trực tiếp giữa các chuỗi hàng hóa theo~(\ref{eq:it_attn}), còn mạng Feed-Forward (FFN) chiết xuất đặc trưng phi tuyến theo trục thời gian trên từng biến:
+\begin{equation}
+\operatorname{Attn}(Q, K_a, V) = \operatorname{softmax}\!\left(\frac{Q K_a^\top}{\sqrt{d_k}}\right) V. \label{eq:it_attn}
+\end{equation}
+
+\textit{Kiến trúc và thông số cài đặt.} Mô hình gồm tầng chiếu tuyến tính lên chiều nhúng $d = 48$, nối tiếp \textbf{2 khối Encoder} có $h = 4$ head ($d_k = d/h = 12$), Dropout 0.10, kết nối dư, LayerNorm và FFN hai tầng $\text{Dense}(96, \text{GELU}) \to \text{Dropout}(0.10) \to \text{Dense}(48)$. Đầu ra $(K, 48)$ được làm phẳng thành vector $48K$ chiều đi qua đầu dự báo $\text{Dense}(32, \text{GELU}) \to \text{Dropout}(0.10) \to \text{Dense}(1)$ (tổng 40\,625--46\,769 tham số tùy $K = 1$--5). Với \texttt{FS01} ($K=1$), attention liên biến rút gọn về tự chú ý một token nên mô hình dựa chủ yếu vào tầng chiếu thời gian và FFN. Huấn luyện cố định bằng Adam ($\text{lr} = 3 \times 10^{-4}$, \texttt{clipnorm} $= 1.0$), loss MSE, batch 64, tối đa 65 epoch, EarlyStopping patience 9 trên 10\% validation, chạy đủ 12 bối cảnh $\times$ 5 seed $\times$ 2 mục tiêu (720 lượt trên 6 FS).
+
+\subsection{PP4: Walk-Forward LSTM thích nghi theo thời gian}\label{sec:pp4}
+\textit{Đặc điểm lý thuyết.} Huấn luyện tĩnh một lần dễ suy giảm hiệu năng khi chuỗi giá trải qua dịch chuyển chế độ (regime shift). Giao thức Walk-Forward~\cite{tashman2000out} dịch chuyển gốc dự báo $t_k = t_0 + kS$ theo từng khối $S$ phiên, cập nhật cả bộ chuẩn hóa và trọng số mạng trên dữ liệu mới nhất trước khi dự báo khối tiếp theo.
+
+\textit{Kiến trúc và thông số cài đặt.} PP4 cố định kiến trúc LSTM của bài báo gốc LSTM(39) $\to$ LSTM(111) $\to$ Dense(32, ReLU) $\to$ Dropout(0.20) $\to$ Dense(1, Linear) (Adam $\text{lr} = 5 \times 10^{-5}$, loss MSE, batch 64) để cô lập tác động của cơ chế cập nhật thời gian. Thực nghiệm gồm hai giai đoạn:
+\begin{enumerate}
+    \item \textit{Sàng lọc chính sách trên validation (Giai đoạn 1):} Khảo sát 16 tổ hợp nhánh Direct trên \texttt{FS02} gồm Rolling $W \in \{252, 504, 756\}$ và Expanding, chu kỳ refit $S \in \{20, 40\}$ phiên, cùng hai chế độ cập nhật trọng số (\texttt{cold\_start} khởi tạo mới, tối đa 35 epoch/lần refit; \texttt{warm\_start} tinh chỉnh tiếp, 10 epoch/lần refit). Chính sách được chọn là $W^* = 756$, $S^* = 40$ phiên và \texttt{cold\_start} với MAE validation 0.2418 USD/lb, gấp 3.9 lần mốc Naive (0.0615 USD/lb); cả 16 tổ hợp đều kém Naive từ 3.9 đến 4.8 lần (0.2418--0.2979 USD/lb), nên bước sàng lọc chỉ chọn cấu hình ít tệ nhất chứ không có tổ hợp Direct nào vượt Naive.
+    % Nguồn: reports/walk_forward_lstm/metrics/phase1_validation_screening.csv
+    \item \textit{Kiểm định trên tập test (Giai đoạn 2):} Tại mỗi điểm cắt $t_k = t_0 + kS^*$, MinMaxScaler được fit lại trên cửa sổ lịch sử hợp lệ ($[1, t_k)$ cho Expanding hoặc $[t_k - W^*, t_k)$ cho Rolling) rồi huấn luyện lại mô hình (EarlyStopping theo loss huấn luyện, tối đa 35 epoch; 14 lần refit ở 80/20 và 7 lần ở 90/10). Giữa hai lần refit, trọng số giữ nguyên nhưng mỗi dự báo tại $t$ vẫn dùng cửa sổ quan sát thực tế đến $t-1$ (dự báo một bước, không đệ quy). Hai mốc tĩnh đối chứng (\texttt{static\_train\_only}, \texttt{static\_train\_val}) dùng tối đa 100 epoch; nhánh Residual chạy đủ 2 mốc (80/20, 90/10) $\times$ 6 FS $\times$ 2 chiến lược (Expanding, Rolling) $\times$ 5 seed (120 lượt).
+\end{enumerate}
+
+\subsection{PP5: Mô hình lai cộng tính Hybrid ARIMA--GRU}\label{sec:pp5}
+\textit{Đặc điểm lý thuyết.} Theo khung phân rã cộng tính của Zhang~\cite{zhang2003hybrid}, chuỗi giá đồng được tách thành thành phần tuyến tính $L_t$ và phần dư phi tuyến $N_t$:
+\begin{equation}
+y_t = L_t + N_t, \label{eq:hybrid_decomp}
+\end{equation}
+trong đó mô hình $\text{ARIMA}(p, d, q)$ tại~(\ref{eq:arima}) nắm bắt cấu trúc tự tương quan tuyến tính sau sai phân bậc $d$, còn mạng hồi tiếp GRU mô hình hóa cấu trúc phi tuyến còn sót lại trong phần dư $e_t = y_t - \hat{L}_t$:
+\begin{equation}
+\phi_p(B)(1 - B)^d y_t = c + \theta_q(B)\varepsilon_t. \label{eq:arima}
+\end{equation}
+
+\textit{Kiến trúc và thông số cài đặt.} Quy trình hai bước cài đặt thống nhất như sau:
+\begin{enumerate}
+    \item \textit{Bước 1 (ARIMA đơn biến):} Dùng \texttt{auto\_arima}~\cite{hyndman2008auto} (\texttt{test='adf'}, \texttt{seasonal=False}, \texttt{stepwise=True}, tiêu chí AIC) chỉ trên chuỗi Copper trước điểm kiểm thử. Tham số ước lượng một lần trên đoạn trước test (gồm 10\% validation), sau đó giữ cố định và lọc qua toàn chuỗi (\texttt{apply}): mỗi $\hat{L}_t$ là dự báo một bước dùng giá thực tế đến $t-1$. Phần dư $e_t$ ở đoạn trước test là phần dư một bước trong mẫu, còn ở đoạn test hoàn toàn ngoài mẫu. Tại 80/20, 90/10 và 5 gập đầu của walk-forward, \texttt{auto\_arima} chọn $\text{ARIMA}(0, 1, 0)$ không drift (không tham số ước lượng từ validation, $\hat{L}_t = y_{t-1}$ trùng Naive); ở 92.5/7.5 và 95/5 chọn $\text{ARIMA}(2, 1, 2)$, khiến tập validation cho EarlyStopping của GRU tiếp xúc gián tiếp với tham số ARIMA (tập test vẫn ngoài mẫu).
+    \item \textit{Bước 2 (GRU học phần dư):} Mạng $\text{GRU}(64) \to \text{Dropout}(0.20) \to \text{GRU}(32) \to \text{Dropout}(0.20) \to \text{Dense}(16, \text{ReLU}) \to \text{Dense}(1)$ (22\,817--23\,585 tham số), tối ưu bằng Adam ($\text{lr} = 10^{-3}$), loss MSE, batch 64, \texttt{shuffle=False}, MinMaxScaler chỉ fit trên phần train trước validation. Với FS có đồng, cột đồng được thay bằng chuỗi phần dư $e$; với FS03 và FS05, GRU chỉ nhận biến ngoại sinh chuẩn hóa. Dự báo cuối là $\hat{y}_t = \hat{L}_t + \hat{N}_t$, khác Residual~(\ref{eq:residual}) ở mốc cộng (chỉ trùng khi ARIMA là $(0,1,0)$ không drift).
+\end{enumerate}
+PP5 đánh giá trên cả \textbf{holdout} (6 bối cảnh, tối đa 65 epoch, patience 9) và \textbf{walk-forward 63 phiên} đúng chuẩn PP1 (9 gập từ mốc 80\%, mỗi gập chọn lại bậc ARIMA và huấn luyện lại GRU tối đa 45 epoch, patience 7), lặp 5 seed (41--45), đối chứng với Naive, ARIMA thuần và GRU Direct.

@@ -1,0 +1,23 @@
+\section{Hạn chế và kết luận}\label{sec:conclusion}
+
+\subsection{Các hạn chế của nghiên cứu}\label{sec:limitations}
+Nghiên cứu ghi nhận năm giới hạn chính về giao thức và phạm vi dữ liệu:
+\begin{enumerate}
+    \item \textit{Bất cân xứng nhỏ về giao thức giữa các nhóm thực nghiệm:} Bộ nền Non-SA holdout của PP1 (LSTM, GRU, Ridge) chỉ chạy 1 seed (seed 42), trong khi PP2, PP3, PP5 và PP4 multi-seed chạy 5 seed. Ngoài ra, chu kỳ Walk-Forward của PP4 là 40 phiên còn của PP1 và PP5 là 63 phiên; mọi bảng so sánh đều tách riêng hai nhóm này.
+    \item \textit{Lịch dữ liệu và nguồn:} Ghép theo ngày chung của chín chuỗi làm mất 84 phiên đồng (83 phiên trong đoạn huấn luyện và 1 phiên ở tập kiểm thử), chủ yếu ở ba khoảng trống 19, 28 và 66 ngày do chuỗi Nickel (không dùng trong FS01--FS06) thiếu dữ liệu; 55 mẫu huấn luyện chạm ba khoảng trống này nhưng 0/542 mẫu kiểm thử bị ảnh hưởng. Vì vậy ``bước kế tiếp'' là quan sát kế tiếp sau khi ghép. Nhóm chưa chạy lại với lịch đồng làm trục chính, chưa ghi mã hợp đồng, sàn và giờ đóng cửa của từng chuỗi, và chưa kiểm chứng độ lệch múi giờ giữa các sàn.
+    \item \textit{Cấu trúc lồng nhau của bốn tập kiểm thử:} Các mốc 80/20, 90/10, 92.5/7.5 và 95/5 cùng kết thúc ngày 13/11/2026 nên không tạo thành bốn bằng chứng thống kê độc lập.
+    \item \textit{Phạm vi biến giải thích và tầm dự báo:} Nghiên cứu mới dùng giá hàng hóa hàng ngày cho tầm dự báo một bước kế tiếp ($H=1$). Như Bastianin và cộng sự~\cite{bastianin2025realtime} chỉ ra, dự báo giá kim loại ngắn hạn rất khó vượt bước ngẫu nhiên nếu thiếu các biến cơ bản về cung--cầu thực (tồn kho LME/COMEX, chỉ số sản xuất PMI, tỷ giá) hoặc ở tầm dự báo trung hạn (tuần/tháng).
+    \item \textit{Tiêu chí kinh tế thực tế:} Các mô hình mới đánh giá theo sai số điểm (MAE, RMSE, MAPE, $R^2$, DA), chưa kiểm định mô phỏng giao dịch có tính phí, trượt giá và tỷ số Sharpe.
+\end{enumerate}
+
+\subsection{Kết luận và hướng phát triển}\label{sec:future}
+Trên bộ dữ liệu 2\,710 quan sát (2016--2026) và các cấu hình được khảo sát, nghiên cứu rút ra năm kết luận có điều kiện:
+\begin{enumerate}
+    \item \textbf{Biểu diễn mục tiêu có tác động lớn hơn thay đổi kiến trúc hay bộ tối ưu trong thiết kế này:} Học thay đổi giá $\Delta y_t$ cho MAE thấp hơn dự báo mức giá trực tiếp ở cả 804 cặp so sánh, giảm 73.3\% đến 94.5\% ở tám nhóm mô hình; hai so sánh Walk-Forward sáu cặp chưa đạt mức ý nghĩa 0.05 sau Holm. Residual giảm sai số trong các giai đoạn được khảo sát, kể cả khi giá đồng vượt vùng giá huấn luyện.
+    \item \textbf{TPE chưa thể hiện ưu thế nhất quán so với SA trên tập kiểm thử:} TPE cải thiện MSE validation Direct ở 26/30 lượt nhưng lợi thế không chuyển nhất quán sang test. Ở nhánh Residual, MAE trung bình của SA thấp hơn rất nhỏ (0.00014 USD/lb) khi gộp, nhưng chiều chênh lệch đổi theo cửa sổ: SA tốt hơn ở 80/20, TPE tốt hơn ở ba bối cảnh 90/10, hai mốc muộn chưa phân định. TPE có MAE thấp hơn rõ trên \texttt{FS02}.
+    \item \textbf{iTransformer có MAE trung bình thấp nhất trong nhóm 5 seed nhưng chưa vượt Naive:} MAE 0.07763 trên 36 cấu hình, thấp nhất nhóm 5 seed ở 4/6 cửa sổ test; khoảng tin cậy so với SA-LSTM nằm dưới 0 ở 4/6 cửa sổ. Bộ một biến \texttt{FS01} cho MAE thấp hơn trung bình các bộ nhiều biến ở cả sáu cửa sổ, nên chưa có bằng chứng attention liên biến đem lại lợi ích; các phương pháp cũng khác nhau về số tham số và quy trình chọn mô hình.
+    \item \textbf{Mốc Naive rất khó bị vượt:} Trên 36 cấu hình holdout lẫn Walk-Forward 40 và 63 phiên, các mô hình Residual bám sát Naive (0.07469 USD/lb trên 36 cấu hình; 0.07708 ở 90/10) nhưng chưa cải thiện nhất quán có ý nghĩa thống kê, DA quanh 50\%. \texttt{FS01} có MAE thấp nhất ở 4/7 mô hình, Expanding có MAE thấp nhất ở 6/7 mô hình tại 90/10.
+    \item \textbf{Tính chặt chẽ thống kê khi so sánh đa mô hình:} Hiệu chỉnh Holm--Bonferroni, kiểm định theo ngày DM-HAC, khoảng tin cậy bootstrap theo từng cửa sổ và tách kết luận theo từng trục (thay vì gộp ép các tập test lồng nhau) là cần thiết để tránh phát hiện giả.
+\end{enumerate}
+
+Hướng phát triển tiếp theo của nhóm tập trung vào ba trục. Trước hết, dựng lại dữ liệu theo lịch giao dịch đồng, chỉ ghép các biến cần thiết và so sánh kết quả có và không có các quan sát sau khoảng trống. Thứ hai, mở rộng tầm dự báo đa bước ($H \in \{5, 10, 22\}$ phiên) và bổ sung các biến cung--cầu cơ bản của ngành kim loại (tồn kho LME, chỉ số PMI Trung Quốc/toàn cầu, chênh lệch giá kỳ hạn -- giao ngay). Thứ ba, xây dựng khung dự báo xác suất kèm khoảng tin cậy định lượng rủi ro và đánh giá trực tiếp trên chiến lược phòng ngừa rủi ro có tính chi phí giao dịch.

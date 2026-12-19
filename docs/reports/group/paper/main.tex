@@ -1,0 +1,88 @@
+\documentclass[runningheads]{llncs}
+
+% --- XeLaTeX Vietnamese Unicode Typography ---
+\usepackage{fontspec}
+\setmainfont{Times New Roman}
+\setsansfont{Arial}
+\setmonofont[Scale=0.88]{Consolas}
+
+% Tránh ngắt từ đơn tiếng Việt bằng dấu gạch nối
+\hyphenpenalty=10000
+\exhyphenpenalty=10000
+\emergencystretch=2em
+
+% --- Toán học, bảng biểu, hình ảnh, trích dẫn ---
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{cite}
+\usepackage{color}
+\usepackage[hidelinks]{hyperref}
+\renewcommand\UrlFont{\color{blue}\rmfamily}
+\urlstyle{rm}
+
+% --- Việt hóa nhãn chuẩn Springer LNCS ---
+\renewcommand{\figurename}{Hình}
+\renewcommand{\tablename}{Bảng}
+\renewcommand{\abstractname}{Tóm tắt.}
+\renewcommand{\keywordname}{\textbf{Từ khóa:}}
+\renewcommand{\refname}{Tài liệu tham khảo}
+\renewcommand{\ackname}{Lời cảm ơn.}
+\renewcommand{\discintname}{Tuyên bố xung đột lợi ích.}
+\renewcommand{\andname}{và}
+\renewcommand{\lastandname}{\unskip, và}
+
+% Giãn dòng bảng thoáng và cân đối trong khung 12.2 cm của LNCS
+\renewcommand{\arraystretch}{1.15}
+
+% Macro tiêu đề cột 2 tầng gọn gàng
+\newcommand{\thc}[2]{\begin{tabular}{@{}c@{}}\textbf{#1}\\[-1.5pt]\textbf{#2}\end{tabular}}
+\newcommand{\thr}[2]{\begin{tabular}{@{}r@{}}\textbf{#1}\\[-1.5pt]\textbf{#2}\end{tabular}}
+
+\newcolumntype{Y}{>{\centering\arraybackslash}X}
+\newcolumntype{R}{>{\raggedleft\arraybackslash}X}
+
+\graphicspath{{figures/}}
+
+\begin{document}
+
+\title{Đánh giá so sánh năm hướng tiếp cận học sâu và mô hình lai trong dự báo giá đồng một bước kế tiếp}
+\titlerunning{So sánh năm hướng tiếp cận dự báo giá đồng}
+
+\author{Phan Ngọc Đức Huy\inst{1} \and
+Lê Tấn Vĩ\inst{1} \and
+Nguyễn Thành Công\inst{1} \and
+Viên Đăng Khoa\inst{1} \and
+Lê Anh Quân\inst{1}}
+\authorrunning{Nhóm 15 -- IS403.R11}
+
+\institute{Nhóm 15 -- Lớp IS403.R11, Trường Đại học Công nghệ Thông tin, ĐHQG-HCM\\
+\email{\{24520695,24521985,24520233,24520847,24521430\}@gm.uit.edu.vn}}
+
+\maketitle
+
+\begin{abstract}
+Dự báo giá đồng hàng ngày khó do tính không dừng, biến động theo chế độ và đặc tính sát bước ngẫu nhiên. Kế thừa mạng Long Short-Term Memory tối ưu bằng Simulated Annealing (SA-LSTM) của Chen và cộng sự (2023), đồ án xây dựng khung thực nghiệm chống rò rỉ tách tập và chuẩn hóa trên 2\,710 quan sát ngày sau khi ghép (13/01/2016--13/11/2026) với chín hàng hóa, sáu bộ đặc trưng (FS01--FS06), bốn mốc chia và ba chiến lược huấn luyện. Năm hướng tiếp cận được đối chiếu thống nhất: SA-LSTM và nhóm nền LSTM, Gated Recurrent Unit (GRU), Ridge; Tree-structured Parzen Estimator (TPE-LSTM); iTransformer; Walk-Forward LSTM; và mô hình lai AutoRegressive Integrated Moving Average--GRU (Hybrid ARIMA--GRU). Dự báo từng ngày được đánh giá bằng sai số tuyệt đối trung bình (MAE), kiểm định Diebold--Mariano và Wilcoxon hiệu chỉnh Holm--Bonferroni so với mốc Naive ($\hat{y}_t = y_{t-1}$). Học thay đổi giá (Residual) cho MAE thấp hơn dự báo mức giá trực tiếp (Direct) ở cả 804 cặp so sánh, thấp hơn 3.8 đến 18.3 lần ($p_{\text{Holm}} \le 2.19 \times 10^{-30}$ ở nhóm 5 seed; hai so sánh Walk-Forward sáu cặp chưa đạt mức 0.05). TPE thắng 26/30 lượt validation Direct nhưng lợi thế không chuyển nhất quán sang tập kiểm thử; ở nhánh Residual, MAE trung bình của SA thấp hơn rất nhỏ (0.00014 USD/lb). Trên 36 cấu hình Residual, không mô hình nào vượt Naive (0.07469 USD/lb) một cách nhất quán; trong nhóm holdout 5 seed, iTransformer có MAE trung bình thấp nhất. Các kết quả cần diễn giải trong giới hạn của lịch dữ liệu sau khi ghép, các tập kiểm thử lồng nhau và sự phụ thuộc giữa các lượt chạy.
+
+\keywords{Dự báo giá đồng \and Học phần dư \and Học sâu chuỗi thời gian \and Mô hình lai ARIMA--GRU \and Kiểm định Diebold--Mariano.}
+\end{abstract}
+
+\input{sections/01_intro}
+\input{sections/02_related_work}
+\input{sections/03_data_protocol}
+\input{sections/04_methodology}
+\input{sections/05_results_discussion}
+\input{sections/06_conclusion}
+
+\begin{credits}
+\subsubsection{\ackname} Nghiên cứu được thực hiện trong khuôn khổ đồ án môn Phân tích dữ liệu kinh doanh (IS403.R11) tại Trường Đại học Công nghệ Thông tin, Đại học Quốc gia TP.\,HCM. Nhóm tác giả cảm ơn giảng viên hướng dẫn đã góp ý về thiết kế đối chứng và kiểm định thống kê.
+
+\subsubsection{\discintname} Nhóm tác giả không có xung đột lợi ích nào liên quan đến nội dung bài báo này.
+\end{credits}
+
+\bibliographystyle{splncs04}
+\bibliography{references}
+
+\end{document}

@@ -1,0 +1,160 @@
+\section{Dữ liệu và giao thức thực nghiệm}\label{sec:data}
+
+\subsection{Bộ dữ liệu và sáu bộ đặc trưng}\label{sec:dataset}
+% Nguồn dữ liệu: data/processed/dataset_9_commodities_daily.csv
+Bộ dữ liệu chính được thu thập từ Investing.com cho chín loại hàng hóa giao dịch hàng ngày giai đoạn \textbf{13/01/2016--13/11/2026}, gồm \textbf{2\,710 quan sát} sau khi chỉ giữ các ngày có dữ liệu của cả chín chuỗi (ghép theo các ngày giao dịch chung). Mỗi chuỗi là bảng giá lịch sử theo ngày (cột \texttt{Price}) tải từ Investing.com; mã hợp đồng, sàn, quy ước chuỗi liên tục và giờ đóng cửa của từng chuỗi chưa được ghi lại, nên đây là giới hạn về khả năng tái lập và nhóm chưa khẳng định chống rò rỉ tuyệt đối về múi giờ đóng cửa giữa các sàn. Sau khi ghép, không còn giá trị thiếu (\texttt{missing = 0}) hay giá trị không dương. Biến mục tiêu là giá đóng cửa của đồng (\texttt{Copper}, USD/lb) ở \textit{quan sát kế tiếp trong bộ dữ liệu sau khi ghép} $y_t$, với cửa sổ nhìn lại $L = 22$ quan sát ($t-22, \dots, t-1$, xấp xỉ một tháng giao dịch) và tầm dự báo $H = 1$. Trong đoạn kiểm thử dài nhất, bước này trùng với một phiên đồng liên tiếp trừ một trường hợp (Mục~\ref{sec:eda}). Bảng~\ref{tab:dataset_desc} tóm tắt thống kê mô tả của toàn bộ chín chuỗi. Biên độ giá giữa các hàng hóa chênh lệch nhiều bậc độ lớn (từ mức trung bình 3.6835 USD/lb của đồng tới 26\,660.6 USD/tấn của thiếc), do đó việc chuẩn hóa dữ liệu theo từng cửa sổ huấn luyện là bắt buộc.
+
+\begin{table}[t]
+\centering
+\caption{Thống kê mô tả chín chuỗi hàng hóa (2\,710 quan sát, 13/01/2016--13/11/2026).}
+\label{tab:dataset_desc}
+\footnotesize
+\setlength{\tabcolsep}{6pt}
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lrrrr}
+\toprule
+\textbf{Hàng hóa} & \textbf{Nhỏ nhất} & \textbf{Trung bình} & \textbf{Độ lệch chuẩn} & \textbf{Lớn nhất} \\
+\midrule
+Copper (mục tiêu) & 1.9435  & 3.6835   & 1.1431  & 6.8885  \\
+Aluminium         & 1\,462.0 & 2\,261.7  & 500.5   & 3\,849.0 \\
+Tin               & 13\,205.0& 26\,660.6 & 10\,176.0& 57\,760.0\\
+WTI               & 11.57   & 64.68    & 17.29   & 119.78  \\
+Gold              & 1\,073.6 & 2\,059.3  & 988.2   & 5\,354.8 \\
+Silver            & 11.772  & 26.635   & 15.862  & 115.148 \\
+\midrule
+Nickel$^{\dagger}$           & 7\,590.0 & 15\,837.1 & 5\,095.5 & 61\,714.4\\
+Iron\_Ore\_62$^{\dagger}$    & 40.42   & 100.56   & 32.10   & 219.77  \\
+Brent$^{\dagger}$            & 19.33   & 69.21    & 18.32   & 127.98  \\
+\bottomrule
+\end{tabular*}
+% Nguồn: reports/eda/data_quality_audit.csv
+\vspace{2pt}\par\noindent\parbox{\textwidth}{\scriptsize $^{\dagger}$Ba chuỗi lưu trong tập gốc 9 hàng hóa nhưng không đưa vào sáu bộ FS01--FS06. Nguồn dữ liệu: Investing.com.}
+\end{table}
+
+Để đánh giá hệ thống vai trò của lịch sử giá đồng và các biến ngoại sinh, toàn nhóm thống nhất \textbf{sáu bộ đặc trưng (FS01--FS06)} liệt kê trong Bảng~\ref{tab:feature_sets}. Các bộ này dùng chung đúng một chuỗi ngày và biến mục tiêu \texttt{Copper}, chỉ thay đổi danh sách $K$ biến đầu vào tại mỗi bước thời gian trong tensor kích thước $(N, 22, K)$:
+\begin{itemize}
+    \item \texttt{FS01\_CU} kiểm tra mô hình tự hồi quy thuần trên chính giá đồng.
+    \item \texttt{FS02\_PAPER\_CU} và \texttt{FS03\_PAPER\_EXO} tái hiện bộ ba biến của Chen và cộng sự~\cite{chen2023copper} (WTI, vàng, bạc) trong hai kịch bản có và không có lịch sử giá đồng.
+    \item \texttt{FS04\_METALS\_CU} và \texttt{FS05\_METALS\_EXO} thay dầu WTI bằng hai kim loại công nghiệp có tương quan cao với đồng (nhôm, thiếc).
+    \item \texttt{FS06\_WTI\_CU} thay nhóm kim loại quý (vàng, bạc) bằng dầu WTI kết hợp nhôm, thiếc và đồng.
+\end{itemize}
+Ở \texttt{FS03} và \texttt{FS05}, giá đồng không nằm trong tensor đầu vào $X$. Tuy nhiên, ở nhánh học phần dư (Residual) và Hybrid ARIMA--GRU, giá đóng cửa đồng tại $t-1$ vẫn dùng để khôi phục mức giá hoặc làm đầu vào cho ARIMA; do đó hai bộ này thể hiện kịch bản ``đầu vào mạng nơ-ron thuần ngoại sinh'' thay vì loại hoàn toàn lịch sử đồng.
+
+\begin{table}[t]
+\centering
+\caption{Quy ước sáu bộ đặc trưng thống nhất cho toàn nhóm.}
+\label{tab:feature_sets}
+\footnotesize
+\setlength{\tabcolsep}{6pt}
+\begin{tabularx}{\textwidth}{lXc}
+\toprule
+\textbf{Mã bộ biến} & \textbf{Danh sách biến đầu vào ($X$)} & \textbf{$K$} \\
+\midrule
+FS01\_CU         & Copper                                     & 1 \\
+FS02\_PAPER\_CU  & Copper, WTI, Gold, Silver                  & 4 \\
+FS03\_PAPER\_EXO & WTI, Gold, Silver                          & 3 \\
+FS04\_METALS\_CU & Copper, Aluminium, Tin, Silver, Gold       & 5 \\
+FS05\_METALS\_EXO& Aluminium, Tin, Silver, Gold               & 4 \\
+FS06\_WTI\_CU    & Copper, Aluminium, Tin, WTI                & 4 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Khảo sát dữ liệu và kiểm định thống kê chống rò rỉ (EDA)}\label{sec:eda}
+Mọi phân tích khám phá và kiểm định tiền mô hình đều được khóa chặt trên \textbf{1\,951 phiên đầu tiên (13/01/2016--06/12/2023)}, nằm hoàn toàn trước ranh giới validation và test của cả bốn mốc chia (kiểm toán rò rỉ xác nhận \texttt{leak\_into\_val = False} và \texttt{leak\_into\_test = False} cho mọi tỷ lệ 80/20 tới 95/5). Hình~\ref{fig:eda_fs} hiển thị sáu khung tương ứng sáu bộ đặc trưng (FS01--FS06), mỗi khung biểu diễn các chuỗi hàng hóa chuẩn hóa MinMax trong giai đoạn tiền kiểm này. Bốn phát hiện định lượng từ bộ kiểm định EDA (Bảng~\ref{tab:eda_tests}) trực tiếp định hướng thiết kế mô hình:
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.96\textwidth]{fig01_eda_feature_sets.png}
+% Nguồn: reports/eda/
+\caption{Sáu khung tương ứng sáu bộ đặc trưng (FS01--FS06), mỗi khung biểu diễn các chuỗi hàng hóa chuẩn hóa MinMax trong 1\,951 phiên tiền kiểm chống rò rỉ (13/01/2016--06/12/2023).}
+\label{fig:eda_fs}
+\end{figure}
+
+\begin{table}[t]
+\centering
+\caption{Tóm tắt kiểm định thống kê tiền mô hình trên 1\,951 phiên chống rò rỉ (13/01/2016--06/12/2023; $\alpha = 0.05$).}
+\label{tab:eda_tests}
+\fontsize{6.5pt}{8pt}\selectfont
+\setlength{\tabcolsep}{1.5pt}
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lrrrrrrrr}
+\toprule
+\textbf{Chuỗi} & \thr{Spear.}{(Cu)} & \thr{ADF giá}{($p$)} & \thr{ADF}{$\Delta_1$} & \thr{KPSS $\Delta_1$}{($p$)} & \thr{Ex.}{Kurt.} & \thr{Tăng Std}{(BF)} & \thr{LB-22}{($p$)} & \thr{ARCH-5}{($p$)} \\
+\midrule
+Copper    & 1.000 & $-1.70$ (.432) & $-17.22^{***}$ & .073 (.10) & 2.45   & $+28.3\%^{***}$ & 35.3 (.036) & 35.5 ($1.2\text{e-}6$) \\
+Aluminium & 0.917 & $-2.05$ (.265) & $-12.08^{***}$ & .093 (.10) & 4.70   & $+31.9\%^{***}$ & 36.2 (.029) & 241.0 ($<10^{-49}$) \\
+Tin       & 0.843 & $-1.98$ (.296) & $-7.21^{***}$  & .126 (.10) & 10.40  & $+90.7\%^{***}$ & 53.4 ($2.0\text{e-}4$)& 108.3 ($<10^{-21}$) \\
+WTI       & 0.755 & $-2.37$ (.150) & $-8.03^{***}$  & .076 (.10) & 163.60 & $+94.3\%^{***}$ & 116.7 ($<10^{-14}$)& 173.9 ($<10^{-34}$) \\
+Gold      & 0.683 & $-0.94$ (.774) & $-20.08^{***}$ & .038 (.10) & 5.35   & $+32.7\%^{***}$ & 41.3 (.008) & 79.3 ($<10^{-14}$) \\
+Silver    & 0.670 & $-2.19$ (.211) & $-45.28^{***}$ & .034 (.10) & 13.01  & $+70.2\%^{***}$ & 30.0 (.120) & 79.4 ($<10^{-14}$) \\
+\bottomrule
+\end{tabular*}
+% Nguồn: reports/eda/
+\vspace{2pt}\par\noindent\parbox{\textwidth}{\scriptsize $^{***}$Có ý nghĩa ở mức $p < 0.001$ (với Brown--Forsythe là $p_{\text{FDR}} \le 6.6 \times 10^{-6}$ giữa hai nửa 975/975 phiên trước và sau 12/11/2019). Kiểm định Jarque--Bera bác bỏ phân phối chuẩn ở cả 6 chuỗi ($p < 10^{-108}$). LB-22: Ljung--Box độ trễ 22; ARCH-5: ARCH-LM độ trễ 5.}
+\end{table}
+
+\begin{enumerate}
+    \item \textit{Bằng chứng nghiệm đơn vị ở mức giá:} ADF (hằng số, độ trễ chọn theo AIC) không bác bỏ nghiệm đơn vị ở mức giá ($p \in [0.150, 0.774]$) và KPSS (hằng số, độ trễ tự động) bác bỏ tính dừng ($p \le 0.01$, cận dưới của bảng tra) ở cả sáu chuỗi. Sau sai phân bậc một $\Delta P_t = P_t - P_{t-1}$, ADF bác bỏ nghiệm đơn vị ($p < 10^{-9}$) còn KPSS không bác bỏ tính dừng ($p \ge 0.10$). Kết quả này phù hợp với giả thuyết giá có nghiệm đơn vị và sai phân dừng theo các kiểm định đã dùng, là lý do để thử học thay đổi giá $\Delta y_t$ thay vì mức giá $y_t$; tuy nhiên biến động thay đổi theo thời gian (mục 3) vẫn là hạn chế đáng lưu ý.
+    \item \textit{Tương quan mức giá cao nhưng tín hiệu trễ tỷ suất sinh lời rất yếu:} Ở mức giá, Spearman với đồng rất cao (nhôm 0.917, thiếc 0.843, WTI 0.755, vàng 0.683, bạc 0.670) do cùng xu hướng vĩ mô. Ngược lại, khi chuyển sang tỷ suất sinh lời đơn $r_t = P_t / P_{t-1} - 1$ trên 30 cặp (5 biến ngoại sinh $\times$ 6 độ trễ $\{1, 2, 5, 10, 22, 50\}$) có hiệu chỉnh Benjamini--Hochberg (FDR), chỉ vàng ở độ trễ 1 phiên đạt ý nghĩa theo Spearman ($r_s = 0.0931$, $p_{\text{FDR}} = 0.0012$). Toàn bộ 29/30 cặp còn lại không có ý nghĩa ($p_{\text{FDR}} \ge 0.7205$) và không cặp nào đạt ý nghĩa theo Pearson ($p_{\text{FDR}} \ge 0.0688$).
+    \item \textit{Đuôi nặng, cụm biến động và thay đổi độ phân tán:} Jarque--Bera bác bỏ phân phối chuẩn ở cả sáu chuỗi ($p < 10^{-108}$; đồng có excess kurtosis 2.45 với 23 ngoại lệ robust $|z|>3.5$; dầu WTI lên tới 163.60). Kiểm định Brown--Forsythe bác bỏ giả thuyết độ phân tán bằng nhau giữa hai nửa mẫu (trước và sau 12/11/2019); độ lệch chuẩn tỷ suất sinh lời ở nửa sau cao hơn từ +28.3\% (đồng) đến +94.3\% (WTI). Hiệu ứng ARCH-LM có ý nghĩa ở cả sáu chuỗi ($p < 10^{-5}$).
+    \item \textit{Khoảng trống ngày sau khi ghép và mức tác động:} Trong 2\,709 khoảng cách giữa hai quan sát liên tiếp, 2\,149 khoảng là 1 ngày và 521 khoảng là 3 ngày (cuối tuần), còn lại có năm khoảng trống $\ge 6$ ngày liệt kê ở Bảng~\ref{tab:date_gaps}, nổi bật là ba khoảng 28, 19 và 66 ngày dương lịch làm mất 19, 12 và 46 phiên đồng. Nguyên nhân chính là chuỗi Nickel (không nằm trong FS01--FS06) thiếu toàn bộ các ngày này; nếu chỉ ghép sáu chuỗi dùng trong FS01--FS06 thì khôi phục được 57/77 phiên của ba khoảng lớn. Tổng số phiên đồng bị bỏ là 84 phiên, gồm 83 phiên trước 06/12/2023 (đoạn huấn luyện) và đúng 1 phiên trong đoạn kiểm thử dài nhất (từ 07/10/2024, khoảng cách lớn nhất là 4 ngày). So với phân phối ngày thường ($|\Delta y_t|$ trung vị 0.02700 USD/lb, phân vị 95\% bằng 0.12143 USD/lb trên 2\,704 khoảng $\le 4$ ngày), bước nhảy nhãn ngay sau khoảng 66 ngày lên tới 0.3640 USD/lb (gấp 13.5 lần trung vị), trong khi hai khoảng 28 và 19 ngày là 0.1060 và 0.0075 USD/lb. Tổng cộng 55 mẫu mục tiêu trong đoạn huấn luyện có nhãn hoặc cửa sổ nhìn lại 22 quan sát chạm ba khoảng trống lớn; \textbf{0/542 mẫu kiểm thử bị chạm} vì khoảng trống lớn cuối cùng (18/05/2023) cách cửa sổ nhìn lại sớm nhất của tập test 80/20 tới 340 quan sát. Nhóm chưa chạy lại thực nghiệm để so sánh kết quả có và không có các quan sát huấn luyện này.
+\end{enumerate}
+
+\begin{table}[t]
+\centering
+\caption{Chi tiết năm khoảng trống $\ge 6$ ngày dương lịch sau khi ghép chín chuỗi (tất cả nằm trước 06/12/2023).}
+\label{tab:date_gaps}
+\scriptsize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}llrrrrr}
+\toprule
+\textbf{Ngày trước} & \textbf{Ngày sau} & \thr{Số ngày}{trống} & \thr{Phiên Cu}{bị mất} & \thr{Khôi phục}{(chỉ 6 FS)} & \thr{Nickel}{thiếu} & \thr{$|\Delta y_t|$ sau}{khoảng trống} \\
+\midrule
+29/12/2021 & 04/01/2022 & 6  & 3  & 2  & 3  & 0.0650 \\
+16/03/2022 & 22/03/2022 & 6  & 3  & 3  & 3  & 0.0995 \\
+25/03/2022 & 22/04/2022 & 28 & 19 & 14 & 19 & 0.1060 \\
+04/05/2022 & 23/05/2022 & 19 & 12 & 9  & 12 & 0.0075 \\
+13/03/2023 & 18/05/2023 & 66 & 46 & 34 & 46 & 0.3640 \\
+\bottomrule
+\end{tabular*}
+% Nguồn: reports/evaluation/paper_checks/date_gaps_detail.csv, date_gaps_impact_summary.csv
+\vspace{2pt}\par\noindent\parbox{\textwidth}{\scriptsize Trên 2\,704 bước thông thường ($\le 4$ ngày), $|\Delta y_t|$ của Copper có trung vị 0.02700, trung bình 0.04087 và phân vị 95\% bằng 0.12143 USD/lb. Toàn bộ 55 mẫu mục tiêu chạm 3 khoảng trống lớn đều nằm trong đoạn huấn luyện (0/542 mẫu kiểm thử bị ảnh hưởng).}
+\end{table}
+
+\subsection{Giao thức chia dữ liệu, chiến lược huấn luyện và mục tiêu học}\label{sec:protocol}
+Để đánh giá công bằng và chống rò rỉ tách tập và chuẩn hóa, dữ liệu được giữ đúng thứ tự thời gian (không xáo trộn) và mọi bộ chuẩn hóa MinMaxScaler đều chỉ fit trên tập huấn luyện (trước phần validation). Khung chung gồm \textbf{bốn mốc chia holdout} theo tỷ lệ huấn luyện/kiểm thử: 80/20 (542 phiên test từ 07/10/2024), 90/10 (mốc chính, 271 phiên từ 29/10/2025), 92.5/7.5 (204 phiên từ 30/01/2026) và 95/5 (136 phiên từ 07/05/2026). Tại mốc 90/10, nhóm khảo sát đủ \textbf{ba chiến lược sử dụng dữ liệu huấn luyện}:
+\begin{itemize}
+    \item \textbf{Expanding:} dùng toàn bộ lịch sử từ 13/01/2016 đến trước tập kiểm thử; 10\% cuối của đoạn này làm validation (EarlyStopping, chọn cấu hình), scaler chỉ fit trên 90\% trước validation; sau khi dừng sớm giữ nguyên trọng số tốt nhất trên validation và không huấn luyện lại trên gộp train+validation (trừ mốc đối chứng \texttt{static\_train\_val} riêng của PP4).
+    \item \textbf{Rolling 756:} chỉ giữ 756 phiên gần nhất ($\approx 3$ năm) trước phần validation và tập kiểm thử.
+    \item \textbf{Recency-Weighted:} dùng toàn bộ lịch sử nhưng gán trọng số suy giảm theo hàm mũ với chu kỳ bán rã (half-life) 252 phiên.
+\end{itemize}
+Như minh họa ở Hình~\ref{fig:test_windows}, sáu bối cảnh holdout chung (4 tỷ lệ Expanding + Rolling 756 và Recency-Weighted tại 90/10) kết hợp 6 bộ đặc trưng tạo thành \textbf{36 cấu hình đối chiếu chung}. Đáng chú ý, cả bốn tập kiểm thử đều kết thúc cùng ngày 13/11/2026 nên các tập test ngắn hơn nằm \textit{lồng hoàn toàn} bên trong tập test dài hơn (ví dụ 136 phiên cuối của 95/5 là một phần của 92.5/7.5, 90/10 và 80/20).
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.88\textwidth]{fig02_test_windows.png}
+\caption{Cấu trúc sáu bối cảnh kiểm thử holdout chung: bốn mốc chia có tập kiểm thử lồng nhau và cùng kết thúc ngày 13/11/2026.}
+\label{fig:test_windows}
+\end{figure}
+
+Bên cạnh holdout tĩnh (huấn luyện một lần cho mỗi mốc chia), ba nhóm thực nghiệm (PP1, PP4, PP5) đánh giá thêm cơ chế \textbf{Walk-Forward} huấn luyện lại định kỳ từ đầu theo từng gập trượt dọc tập kiểm thử. Cụ thể, PP1 và PP5 cập nhật mỗi 63 phiên từ mốc 80\% (9 gập), còn PP4 cập nhật mỗi 40 phiên. Các cặp Direct/Residual được chạy cho LSTM và GRU (PP1), SA-LSTM và TPE-LSTM (PP2), iTransformer (PP3) và LSTM Walk-Forward (PP4); nhánh SA gốc của PP1 chỉ chạy Direct, Ridge chỉ chạy Residual, còn PP5 ghép GRU Direct với Hybrid ARIMA--GRU theo công thức riêng ở Mục~\ref{sec:pp5}. Hai chế độ mục tiêu là:
+\begin{align}
+\text{Direct:} \quad & \hat{y}_t = f_{\theta}(X_{t-22:t-1}), \label{eq:direct} \\
+\text{Residual:} \quad & \hat{y}_t = y_{t-1} + g_{\phi}(X_{t-22:t-1}), \label{eq:residual}
+\end{align}
+trong đó $g_{\phi}$ học thay đổi giá $\Delta y_t = y_t - y_{t-1}$ rồi cộng lại vào giá quan sát gần nhất $y_{t-1}$. Các phương pháp chính chạy lặp 5 seed ngẫu nhiên $\{41, 42, 43, 44, 45\}$ (riêng bộ nền Non-SA holdout của PP1 chạy seed 42 và walk-forward chạy 5 seed).
+
+\subsection{Bộ chỉ số đánh giá và kiểm định thống kê}\label{sec:metrics}
+Toàn bộ dự báo từng ngày được quy về đơn vị giá gốc (USD/lb) và tính trên cùng một công thức thống nhất với năm chỉ số~(\ref{eq:mae})--(\ref{eq:da}), gồm sai số tuyệt đối trung bình (MAE), căn bậc hai sai số bình phương trung bình (RMSE), sai số phần trăm tuyệt đối trung bình (MAPE), hệ số xác định ($R^2$) và độ chính xác hướng biến động (DA):
+\begin{align}
+\text{MAE}  &= \frac{1}{N}\sum_{t=1}^{N} |y_t - \hat{y}_t|, \label{eq:mae} \\
+\text{RMSE} &= \sqrt{\frac{1}{N}\sum_{t=1}^{N} (y_t - \hat{y}_t)^2}, \label{eq:rmse} \\
+\text{MAPE} &= \frac{100\%}{N}\sum_{t=1}^{N} \left|\frac{y_t - \hat{y}_t}{y_t}\right|, \label{eq:mape} \\
+R^2 &= 1 - \frac{\sum_{t=1}^{N}(y_t - \hat{y}_t)^2}{\sum_{t=1}^{N}(y_t - \bar{y})^2}, \label{eq:r2} \\
+\text{DA}   &= \frac{100\%}{N}\sum_{t=1}^{N} \mathbb{I}\!\left[\operatorname{sgn}(\Delta y_t) = \operatorname{sgn}(\hat{y}_t - y_{t-1})\right]. \label{eq:da}
+\end{align}
+Mốc đối chứng bắt buộc là \textbf{Naive Persistence} ($\hat{y}_t^{\text{Naive}} = y_{t-1}$), có MAE bằng 0.06900 USD/lb ở 80/20, 0.07708 ở 90/10, 0.07512 ở 92.5/7.5 và 0.07280 ở 95/5 (trung bình 36 cấu hình là 0.07469 USD/lb). Để kiểm định sự khác biệt có ý nghĩa thống kê thay vì kết luận cảm tính theo trung bình, nghiên cứu sử dụng:
+\begin{itemize}
+    \item \textbf{Kiểm định Diebold--Mariano (DM-HAC)}~\cite{diebold1995dm} trên chuỗi sai số tuyệt đối từng ngày $d_t = |e_{A,t}| - |e_{B,t}|$ với ước lượng phương sai bền tự tương quan và phương sai thay đổi (HAC) Newey--West~\cite{newey1987hac}.
+    \item \textbf{Kiểm định hạng có dấu Wilcoxon ghép cặp}~\cite{wilcoxon1945} khi so sánh hai phương pháp trên cùng danh sách cấu hình hoặc lượt chạy, kết hợp \textbf{hiệu chỉnh Holm--Bonferroni}~\cite{holm1979holm} nhằm kiểm soát tỷ lệ sai lầm loại I toàn cục (FWER) khi thực hiện đồng thời nhiều phép kiểm định ở mức $\alpha = 0.05$.
+\end{itemize}
+Trong toàn bài, $p$ là giá trị gốc, $p_{\text{Holm}}$ là giá trị đã hiệu chỉnh trong họ kiểm định ghi dưới mỗi bảng. ``MAE thấp hơn'' chỉ là so sánh mức sai số; ``khác biệt có ý nghĩa'' cần $p_{\text{Holm}} < 0.05$. Các cấu hình, seed và tập kiểm thử lồng nhau dùng chung dữ liệu nên không độc lập; $p$ từ phép gộp nhiều lượt vì vậy chỉ mang tính tham khảo, không phải bằng chứng duy nhất về ưu thế tổng quát.
